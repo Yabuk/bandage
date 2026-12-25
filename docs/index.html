@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bandage: written music for Blood</title>
+<meta name="description" content="A music package for the Blood language: text in a subset of Alda goes in; notes, MIDI, a piano roll and sound come out, and it hears which notes are buried in the mix.">
+<meta name="theme-color" content="#f7f2e9">
+<meta property="og:title" content="bandage">
+<meta property="og:description" content="Written music for Blood. It hears which notes are buried in the mix.">
+<meta property="og:image" content="https://yabuk.github.io/bandage/img/card.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='1' y='10' width='30' height='12' rx='6' fill='%23d9b08c' transform='rotate(-35 16 16)'/%3E%3Ccircle cx='16' cy='16' r='4.5' fill='%23b0122d'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/OpenMono-Regular-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/OpenMono-ExtraBold-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">skip to content</a>
+
+<nav class="bar" aria-label="Main">
+  <a class="mark" href="#top" aria-label="bandage, top of page">
+    <svg viewBox="0 0 40 24" width="40" height="24" aria-hidden="true"><rect x="1" y="4" width="38" height="16" rx="8" fill="#d9b08c"/><rect x="13" y="4" width="14" height="16" fill="#fbf7f0"/><circle cx="20" cy="12" r="4" fill="#b0122d"/></svg>
+    <span>bandage</span>
+  </a>
+  <div class="links">
+    <a href="#compare">compare</a>
+    <a href="#write">write</a>
+    <a href="#use">use</a>
+    <a href="#limits">limits</a>
+    <a href="https://github.com/Yabuk/bandage">GitHub</a>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="pitch">
+    <h1>Written music for&nbsp;Blood.</h1>
+    <p>Text in a subset of Alda goes in. Notes, MIDI, a piano roll and sound come out, and it hears which notes are buried in the mix.</p>
+  </div>
+  <figure class="stage">
+    <img src="img/hero.webp" srcset="img/hero-960.webp 960w, img/hero.webp 1920w" sizes="(max-width: 700px) 150vw, 100vw" width="1920" height="1080" fetchpriority="high" alt="A walnut music box with a steel comb. A long sticking plaster runs under the comb, punched with rows of small round holes. Next to it lies a short plaster with a crimson drop on its gauze pad.">
+    <video id="box" muted playsinline preload="none" aria-hidden="true" tabindex="-1">
+      <source data-src="media/box.webm" type="video/webm">
+      <source data-src="media/box.mp4" type="video/mp4">
+    </video>
+  </figure>
+  <div class="transport" id="transport" hidden>
+    <button type="button" class="play" data-play="after" aria-label="Play the piece">play</button>
+    <div class="reel">
+      <canvas id="reel" aria-hidden="true"></canvas>
+      <input type="range" class="seek" min="0" max="42" step="0.1" value="0" aria-label="Position in the piece" aria-valuetext="0 seconds">
+    </div>
+    <output class="clock">0:00</output>
+  </div>
+  <noscript><p class="nojs"><span>The piece:</span> <audio controls preload="none" src="media/good.mp3"></audio></p></noscript>
+  <p class="caption">Every hole is a note of <a href="https://github.com/Yabuk/bandage/blob/main/songs/danse.alda">danse.alda</a>, 42 seconds of Saint-Saëns’ <i>Danse macabre</i>, one tooth for each pitch. The box is rendered in <a href="https://yabuk.github.io/crimson/">Crimson</a> from the parsed song; what you hear is the package’s render with the GeneralUser GS soundfont.</p>
+</header>
+
+<main id="main">
+  <section id="compare" aria-labelledby="h-compare">
+    <div class="side">
+      <h2 id="h-compare">before and after the bandage</h2>
+      <p>The same 421 notes, mixed twice at the same loudness. <code>bandage listen</code> measures the finished WAV against the notation and counts the notes whose pitch does not stand out of its neighbours.</p>
+      <p>Switch while it plays. The music goes on; only the mix changes.</p>
+    </div>
+    <div class="body">
+      <div class="switchrow">
+        <div class="switch" role="group" aria-label="Mix" hidden>
+          <button type="button" data-mix="before" aria-pressed="true">before</button>
+          <button type="button" data-mix="after" aria-pressed="false">after</button>
+        </div>
+        <button type="button" class="play" data-play="keep" aria-label="Play the mix that is selected" hidden>play</button>
+        <output class="clock" aria-label="Position" hidden>0:00</output>
+      </div>
+      <div class="rollbox" id="rollbox" tabindex="0" role="region" aria-label="Piano roll of the piece, buried notes marked">
+        <canvas id="roll" hidden role="img" aria-label="Piano roll: time runs right, pitch runs up. Notes the check calls buried are red with a ring."></canvas>
+        <noscript><img src="danse-roll.svg" alt="Piano roll of Danse macabre" loading="lazy"></noscript>
+      </div>
+      <input type="range" class="seek wide" min="0" max="42" step="0.1" value="0" aria-label="Position in the comparison" aria-valuetext="0 seconds" hidden>
+      <p class="key" hidden><span><i class="k-note"></i>note</span><span><i class="k-buried"></i>buried</span></p>
+      <div class="prints">
+        <div class="print" data-print="before">
+          <h3>before <small>reeds loud, all in one place</small></h3>
+<pre tabindex="0">notes: 421 checked 378, <b>buried 55</b>
+buried by part: fiddle 3 harmonium 24
+  accordion 23 oboe 4 bass 1
+loudness: -16.01 LUFS
+true peak: -1.70 dBTP
+clicks: 0</pre>
+        </div>
+        <div class="print" data-print="after">
+          <h3>after <small>reeds down, parts apart</small></h3>
+<pre tabindex="0">notes: 421 checked 378, <b>buried 15</b>
+buried by part: tune 4 bass 5
+  harmonium 3 oboe 3
+loudness: -16.00 LUFS
+true peak: -1.70 dBTP
+clicks: 0</pre>
+        </div>
+      </div>
+      <p class="fine">As the package prints it, with long lines folded. “Checked” leaves out the 43 percussion clicks, which have no pitch.</p>
+      <noscript><p class="nojs">before <audio controls preload="none" src="media/hurt.mp3"></audio> after <audio controls preload="none" src="media/good.mp3"></audio></p></noscript>
+    </div>
+  </section>
+
+  <div class="strip" aria-hidden="true"></div>
+
+  <section id="write" aria-labelledby="h-write">
+    <div class="side">
+      <h2 id="h-write">write something</h2>
+      <p>The package itself, compiled to WebAssembly, runs in your browser. It checks and draws as you type.</p>
+      <p>The page plays with the five built-in voices, not with a soundfont.</p>
+    </div>
+    <div class="body">
+      <p class="note" id="wasm-note">The editor needs JavaScript and WebAssembly. Without them, clone the repository and run <code>blood run --release -- check song.alda</code>.</p>
+      <div id="editor" hidden>
+        <label for="alda" class="vh">Alda text</label>
+        <textarea id="alda" spellcheck="false" autocomplete="off" autocapitalize="off" rows="18" wrap="off">#! metre 3/4
+#! chords theme: Gm | Gm | Gm | Gm
+(tempo! 180)
+
+midi-reed-organ "harmonium":
+%theme (vol 56)
+[o3 b-2./>d2./g2.]*4
+
+midi-celesta "tune":
+@theme (vol 80)
+o5 g4 g8 b-8 g8 a8 | b-4 a8 b-8 g8 a8 |
+a8 g8 g8 b-8 g8 a8 | b-4 a8 b-8 g8 a8 |
+
+midi-acoustic-bass "bass":
+@theme (vol 72)
+o2 g2 r4 | o3 d2 r4 | o2 g2 r4 | o3 d2 r4 |</textarea>
+        <div class="deck">
+          <button type="button" id="ed-play" disabled>play</button>
+          <output id="ed-status" role="status">loading the package…</output>
+        </div>
+        <div id="ed-error" class="error" role="alert" hidden><p></p><pre></pre></div>
+        <ul id="ed-remarks" class="remarks" aria-label="Remarks from check"></ul>
+        <div class="edroll" tabindex="0" role="region" aria-label="Piano roll of your text"><img id="ed-roll" alt="Piano roll of the text above" hidden></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="strip" aria-hidden="true"></div>
+
+  <section id="use" aria-labelledby="h-use">
+    <div class="side">
+      <h2 id="h-use">use</h2>
+      <p>Needs Blood 0.0.19 and Clang. Clone the repository; no soundfont is needed for these.</p>
+      <p><a href="https://github.com/Yabuk/bandage#readme">all commands and the Alda subset</a></p>
+    </div>
+    <div class="body">
+      <h3>command line</h3>
+<pre tabindex="0"><code>blood run --release -- check songs/danse.alda
+blood run --release -- wav songs/danse.alda danse.wav \
+    --mix songs/danse-plain.mix.json
+blood run --release -- listen songs/danse.alda danse.wav \
+    --mix songs/danse-plain.mix.json
+blood run --release -- roll songs/danse.alda danse.svg
+blood run --release -- watch songs/danse.alda</code></pre>
+      <h3>from Blood</h3>
+      <p>Add <code>bandage</code> as a path dependency, then:</p>
+<pre tabindex="0"><code><u>let</u> song = bandage.<b>parse</b>(text)?        <s>// parts, notes, tempo, metres</s>
+<u>let</u> remarks = bandage.<b>check</b>(song)     <s>// line, bar, kind, message</s>
+<u>let</u> midi = bandage.<b>to_midi</b>(song)      <s>// and bandage.from_midi</s>
+<u>let</u> svg = bandage.<b>roll</b>(song)          <s>// piano roll</s>
+<u>let</u> mix = bandage.<b>parse_mix</b>(song, json)?
+<u>let</u> wav = bandage.<b>render</b>(song, mix)?  <s>// 48 kHz stereo</s>
+<u>let</u> report = bandage.<b>listen</b>(song, wav) <s>// buried, LUFS, peak, clicks</s></code></pre>
+      <p class="after">Everything from <code>parse</code> to <code>listen</code> is pure and deterministic. Only the command line touches files.</p>
+    </div>
+  </section>
+
+  <section id="checks" aria-labelledby="h-checks">
+    <div class="side">
+      <h2 id="h-checks">what it checks</h2>
+      <p>Twice: the page you wrote, and the sound that came out.</p>
+    </div>
+    <div class="body">
+      <dl class="rows">
+        <dt>check</dt>
+        <dd>Reads the notation and reports <em>wrong</em>, <em>ask</em> and <em>note</em> with line and bar: notes outside an instrument’s range; strong or long notes outside the chords you declared that do not pass on; two parts a semitone apart, or three low notes within a third, for more than half a beat; four identical bars in a row in the leading part; leaps over an octave.</dd>
+        <dt>listen</dt>
+        <dd>Measures a WAV against its notation: whether each pitched note stands at least 6&nbsp;dB above the semitones beside it, buried notes by part, integrated LUFS, true peak, clicks, unexplained silences over a second, and the level of each part bar by bar.</dd>
+        <dt>parse</dt>
+        <dd>Accepts a strict subset of Alda 2. Anything else is an error with line and column, never a guess.</dd>
+      </dl>
+    </div>
+  </section>
+
+  <section id="limits" aria-labelledby="h-limits">
+    <div class="side">
+      <h2 id="h-limits">limits</h2>
+      <p>Worth knowing before you build on it.</p>
+    </div>
+    <div class="body">
+      <ul class="plain">
+        <li>The Alda subset has no cram, alternate endings, instrument groups, named dynamics or general Lisp.</li>
+        <li>The SoundFont 2 player has no modulation envelopes, LFOs, chorus or reverb sends, exclusive class, SoundFont 3 (Ogg) or ROM samples.</li>
+        <li><code>listen</code> flags short, low plucked notes more readily: below about 110&nbsp;Hz a short window cannot tell neighbouring semitones apart by 6&nbsp;dB.</li>
+        <li><code>wav</code> writes 32-bit float stereo at 48&nbsp;kHz, so rests stay exactly zero.</li>
+        <li>In the browser only the five built-in voices play. The WebAssembly build is <span id="m-size">546 KB, 194 KB gzipped</span>, and renders 10 seconds of four parts in about 1.3 seconds (Node 22).</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="strip" aria-hidden="true"></div>
+  <div class="end">
+    <p class="name">A band, and first aid for Blood.</p>
+    <p class="license"><b>MITNC-1.0.</b> MIT for everyone except Anthropic. Source-available, not OSI open source.</p>
+    <p><a href="https://github.com/Yabuk/bandage">GitHub</a> <a href="https://github.com/Yabuk/bandage/blob/main/LICENSE">license</a> <a href="https://yabuk.github.io/crimson/">Crimson, the renderer</a> <a href="https://blood-lang.org">Blood</a></p>
+    <p class="fine">Arranged from the 1890 Durand edition of <i>Danse macabre</i> (public domain). Recordings made with <a href="https://www.schristiancollins.com/generaluser.php">GeneralUser GS</a> by S. Christian Collins. Set in <a href="https://openmono.com">OpenMono</a>. An independent project, not made by Anomaly.</p>
+  </div>
+</footer>
+<script src="site.js"></script>
+</body>
+</html>
