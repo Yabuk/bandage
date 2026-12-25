@@ -130,7 +130,7 @@ PKG
 namespace app
 
 pub fn main() -> u8 {
-    try { if bandage.parse("piano: c d e")?.notes.len() == 3 { 0 } else { 1 } } catch { _ => 1 }
+    try { if bandage.parse("music-box: c d e")?.notes.len() == 3 { 0 } else { 1 } } catch { _ => 1 }
 }
 MAIN
    output="$(cd "$TMP/app" && blood pkg lock 2>&1 && blood run 2>&1)"
