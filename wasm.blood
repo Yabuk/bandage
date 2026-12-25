@@ -114,3 +114,36 @@ pub fn bandage_render(alda: [u8], mix_json: [u8], mut pcm: [f32], mut err: [u8])
         t => wm_write_err(t, mut err)
     }
 }
+
+/// Standard MIDI bytes of the piece. Same return convention as `bandage_check`.
+@export("bandage_midi")
+pub fn bandage_midi(alda: [u8], mut out: [u8], mut err: [u8]) -> i32 {
+    try {
+        let midi = to_midi(wm_parse(alda)?)
+        let n = midi.len()
+        if n > out.len() { return -(n.to_i32()) }
+        for i in 0..n { out[i] = midi[i] }
+        n.to_i32()
+    } catch {
+        t => wm_write_err(t, mut err)
+    }
+}
+
+/// Listen to `pcm` (stereo f32 at 48 kHz, as `bandage_render` wrote it) against the piece.
+/// Writes one line per buried note, `index\tpart\tname\n`, the index counting lines of
+/// `bandage_notes` from 0. Same return convention as `bandage_check`.
+@export("bandage_listen")
+pub fn bandage_listen(alda: [u8], pcm: [f32], mut out: [u8], mut err: [u8]) -> i32 {
+    try {
+        let song = wm_parse(alda)?
+        let report = listen(song, audio.Buffer { sample_rate: 48000u32, samples: pcm.to_vec() })
+        let text = ""
+        for i in report.buried_notes {
+            let n = song.notes[i]
+            text.push("$i\t${song.parts[n.part.to_u64()].name}\t${note_name(n.midi)}\n")
+        }
+        wm_copy_str(text, mut out)
+    } catch {
+        t => wm_write_err(t, mut err)
+    }
+}
