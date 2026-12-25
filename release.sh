@@ -96,7 +96,7 @@ else
     fail "blood check"
     printf '%s\n' "$output" | tail -n 20 >&2
 fi
-if output="$(blood test . 2>&1)"; then
+if output="$(blood test . --timeout=300 2>&1)"; then
     pass "blood test ."
 else
     fail "blood test ."
