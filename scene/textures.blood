@@ -1,0 +1,209 @@
+namespace scene
+
+// Every surface of the picture, painted in code.
+
+/// An sRGB pixel, 0..255 per channel.
+struct Rgb {
+    r: f32
+    g: f32
+    b: f32
+}
+
+fn rgb(r: f32, g: f32, b: f32) -> Rgb { Rgb { r, g, b } }
+
+fn shade(c: Rgb, k: f32) -> [f32; 4] { [c.r * k / 255.0, c.g * k / 255.0, c.b * k / 255.0, 1.0] }
+
+/// How light or dark a woven cloth is at a point given in world units.
+fn weave(x: f32, z: f32, pitch: f32) -> f32 {
+    let a = x / pitch
+    let b = z / pitch
+    let over = if (a.floor().to_i32() + b.floor().to_i32()) % 2 == 0 { true } else { false }
+    let across = if over { a - a.floor() } else { b - b.floor() }
+    let thread = (across * std.f32.PI).sin()
+    let fibre = noise(a * (if over { 0.4 } else { 3.0 }), b * (if over { 3.0 } else { 0.4 }))
+    thread * 0.75 + fibre * 0.45
+}
+
+/// A normal map from a height given in world units over a tile of `width` x `depth`.
+fn normals_of(size: u32, width: f32, depth: f32, strength: f32, height: (f32, f32) -> f32) -> crimson.TextureData {
+    let dx = width / size.to_f32()
+    let dz = depth / size.to_f32()
+    crimson.TextureData.generate(size, |u, v| {
+        let x = u * width
+        let z = v * depth
+        let sx = (height(x + dx, z) - height(x - dx, z)) * strength
+        let sz = (height(x, z + dz) - height(x, z - dz)) * strength
+        let len = (sx * sx + sz * sz + 1.0).sqrt()
+        [0.5 - 0.5 * sx / len, 0.5 + 0.5 * sz / len, 0.5 + 0.5 / len, 1.0]
+    })
+}
+
+fn linen_color(tone: Rgb) -> crimson.TextureData {
+    crimson.TextureData.generate(1024, |u, v| {
+        let w = weave(u * 1.0, v * 1.0, 1.0 / 128.0)
+        let slub = noise(u * 9.0, v * 210.0) * 0.06 + noise(u * 230.0, v * 7.0) * 0.06
+        let cloud = noise(u * 5.0, v * 5.0) * 0.05
+        shade(tone, 0.86 + w * 0.12 + slub + cloud)
+    })
+}
+
+fn linen_normals() -> crimson.TextureData {
+    normals_of(1024, 1.0, 1.0, 1.0, |x, z| weave(x, z, 1.0 / 128.0) * 0.0035)
+}
+
+fn walnut_color(dark: Rgb, light: Rgb) -> crimson.TextureData {
+    crimson.TextureData.generate(1024, |u, v| {
+        let wave = noise(u * 3.0, v * 6.0) * 2.6 + noise(u * 11.0, v * 23.0) * 0.5
+        let ring = ((v * 26.0 + wave * 2.2) * std.f32.PI).sin().abs()
+        let k = ring * ring * 0.8 + noise(u * 180.0, v * 620.0) * 0.35
+        let c = rgb(dark.r + (light.r - dark.r) * k, dark.g + (light.g - dark.g) * k, dark.b + (light.b - dark.b) * k)
+        shade(c, 0.92 + noise(u * 2.0, v * 2.0) * 0.16)
+    })
+}
+
+fn brushed() -> crimson.TextureData {
+    // Roughness in G, metal in B.
+    crimson.TextureData.generate(512, |u, v| {
+        let streak = noise(u * 6.0, v * 340.0) * 0.22 + noise(u * 40.0, v * 40.0) * 0.12
+        [1.0, 0.2 + streak, 1.0, 1.0]
+    })
+}
+
+/// One hole of the strip: where along the song (world units) and across the tape.
+struct Hole {
+    along: f32
+    across: f32
+}
+
+const HOLE: f32 = 0.0145
+const PIECE: f32 = 2.0
+const TAPE: f32 = 1.0
+
+fn tape_height(x: f32, z: f32) -> f32 {
+    let edge = smooth(0.5, 0.47, (z - 0.5).abs())
+    weave(x, z, 1.0 / 90.0) * 0.0042 + edge * 0.004
+}
+
+/// Two units of sticking plaster starting at `from`: woven beige, stitched edges, punched notes.
+fn tape_color(from: f32, holes: [Hole], size: u32) -> crimson.TextureData {
+    let data = crimson.TextureData.generate(size, |u, v| {
+        let x = from + u * PIECE
+        let z = v * TAPE
+        let w = weave(x, z, 1.0 / 90.0)
+        let mottled = noise(x * 6.0, z * 6.0) * 0.07 + noise(x * 31.0, z * 31.0) * 0.04
+        let k = 0.83 + w * 0.17 + mottled
+        let side = (z - 0.5).abs()
+        // The darker hem and its running stitch.
+        let hem = if side > 0.462 { 0.9 } else { 1.0 }
+        let along = x * 26.0
+        let stitch = if side > 0.474 && side < 0.484 && along - along.floor() < 0.62 { 1.13 } else { 1.0 }
+        let out = shade(rgb(226.0, 186.0, 148.0), k * hem * stitch)
+        // A pinked edge.
+        let tooth = x * 40.0
+        let cut = 0.4985 - ((tooth - tooth.floor()) - 0.5).abs() * 0.012
+        if side > cut { out[3] = 0.0 }
+        out
+    })
+    let px = PIECE / size.to_f32()
+    let pz = TAPE / size.to_f32()
+    let rim = HOLE + 0.007
+    for h in holes {
+        if h.along + rim < from || h.along - rim > from + PIECE { continue }
+        let cx = (h.along - from) / px
+        let cz = h.across / pz + size.to_f32() * 0.5
+        let rx = (rim / px).ceil().to_i32()
+        let rz = (rim / pz).ceil().to_i32()
+        for dy in -rz..=rz {
+            for dx in -rx..=rx {
+                let ix = cx.floor().to_i32() + dx
+                let iy = cz.floor().to_i32() + dy
+                if ix < 0 || iy < 0 || ix >= size.to_i32() || iy >= size.to_i32() { continue }
+                let ox = (ix.to_f32() + 0.5 - cx) * px
+                let oz = (iy.to_f32() + 0.5 - cz) * pz
+                let d = (ox * ox + oz * oz).sqrt()
+                if d > rim { continue }
+                let at = (iy.to_u64() * size.to_u64() + ix.to_u64()) * 4
+                if d < HOLE {
+                    data.pixels[at + 3] = 0
+                    data.pixels[at] = 66
+                    data.pixels[at + 1] = 38
+                    data.pixels[at + 2] = 28
+                } else {
+                    // The punch bruises the cloth around the hole.
+                    let k = 0.42 + 0.58 * smooth(HOLE, rim, d)
+                    for c in 0..3 { data.pixels[at + c] = (data.pixels[at + c].to_f32() * k).to_u8() }
+                }
+            }
+        }
+    }
+    data
+}
+
+fn tape_normals() -> crimson.TextureData {
+    normals_of(1024, PIECE, TAPE, 1.0, |x, z| tape_height(x, z))
+}
+
+/// How far inside the crimson drop a point of the gauze pad is; positive is inside.
+fn drop_at(x: f32, z: f32) -> f32 {
+    let ox = x - 0.02
+    let oz = z + 0.01
+    let round = (ox * ox * 1.1 + oz * oz * 1.5).sqrt()
+    let ragged = noise(x * 60.0, z * 60.0) * 0.022 + noise(x * 19.0, z * 19.0) * 0.03
+    let main = 0.068 + ragged - round
+    let small = 0.017 - ((x - 0.11) * (x - 0.11) + (z - 0.066) * (z - 0.066)).sqrt()
+    main.max(small)
+}
+
+/// A short used plaster: rounded ends, pinholes, a gauze pad with one drop of crimson on it.
+/// The tile is `LOOSE` x `LOOSE_WIDE` world units.
+const LOOSE: f32 = 1.05
+const LOOSE_WIDE: f32 = 0.36
+
+fn loose_color() -> crimson.TextureData {
+    crimson.TextureData.generate(1024, |u, v| {
+        let x = (u - 0.5) * LOOSE
+        let z = (v - 0.5) * LOOSE_WIDE
+        let r = LOOSE_WIDE * 0.49
+        let over = (x.abs() - (LOOSE * 0.5 - r - 0.004)).max(0.0)
+        let inside = (over * over + z * z).sqrt() < r
+        let pad = x.abs() < 0.19 && z.abs() < 0.15
+        let out = if pad {
+            let w = weave(x, z, 1.0 / 70.0)
+            let white = shade(rgb(240.0, 236.0, 227.0), 0.84 + w * 0.17)
+            let d = drop_at(x, z)
+            let wet = smooth(-0.012, 0.012, d)
+            let red = shade(rgb(178.0, 14.0, 42.0), 0.82 + w * 0.2 + smooth(0.02, 0.0, d.abs()) * -0.14)
+            [white[0] + (red[0] - white[0]) * wet, white[1] + (red[1] - white[1]) * wet, white[2] + (red[2] - white[2]) * wet, 1.0]
+        } else {
+            let w = weave(x, z, 1.0 / 90.0)
+            let out = shade(rgb(222.0, 180.0, 142.0), 0.83 + w * 0.17 + noise(x * 7.0, z * 7.0) * 0.07)
+            // Rows of little vents on both wings.
+            let gx = x * 24.0 - (x * 24.0).floor() - 0.5
+            let gz = z * 24.0 - (z * 24.0).floor() - 0.5
+            if gx * gx + gz * gz < 0.03 && z.abs() < 0.13 && x.abs() > 0.24 {
+                for c in 0..3 { out[c] *= 0.55 }
+            }
+            out
+        }
+        if !inside { out[3] = 0.0 }
+        out
+    })
+}
+
+fn loose_normals() -> crimson.TextureData {
+    normals_of(1024, LOOSE, LOOSE_WIDE, 1.0, |x, z| {
+        let cx = x - LOOSE * 0.5
+        let cz = z - LOOSE_WIDE * 0.5
+        let swell = smooth(0.2, 0.15, cx.abs()) * smooth(0.158, 0.11, cz.abs())
+        swell * 0.02 + weave(x, z, 1.0 / 80.0) * 0.0038
+    })
+}
+
+/// Crepe bandage wound on itself: fine ridges across.
+fn gauze_color() -> crimson.TextureData {
+    crimson.TextureData.generate(512, |u, v| {
+        let w = weave(u, v, 1.0 / 64.0)
+        let ridge = ((v * 26.0 + noise(u * 14.0, v * 3.0) * 0.8) * std.f32.TAU).sin()
+        shade(rgb(238.0, 232.0, 220.0), 0.82 + w * 0.14 + ridge * 0.05)
+    })
+}

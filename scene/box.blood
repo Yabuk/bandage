@@ -1,0 +1,325 @@
+namespace scene
+
+// The music box, the things around it, and what moves.
+
+const SPEED: f32 = 0.55
+/// Length of one rigid slat of the moving tape.
+const SLAT: f32 = 0.0625
+/// Height of the tape where the teeth read it.
+const HIGH: f32 = 0.565
+const TABLE: f32 = 0.012
+const ROOT: f32 = 0.665
+
+struct Tooth {
+    entity: crimson.EntityId
+    anchor: crimson.Vec3
+    length: f32
+    onsets: Vec<f32>
+}
+
+struct Box {
+    slats: Vec<crimson.EntityId>
+    first_slat: i64
+    teeth: Vec<Tooth>
+    steel: crimson.MaterialId
+    glint: crimson.MaterialId
+    turning: Vec<(crimson.EntityId, crimson.Vec3, f32)>
+    cranks: Vec<(crimson.EntityId, crimson.Vec3, crimson.Vec3)>
+}
+
+/// Height of the tape at `x`: it climbs from the table over the roller and goes down again.
+fn path(x: f32) -> f32 {
+    let up = smooth(-1.95, -0.12, x)
+    let down = 1.0 - smooth(0.95, 2.45, x)
+    TABLE + (HIGH - TABLE) * up.min(down)
+}
+
+fn turn(axis: crimson.Vec3, angle: f32) -> crimson.Quat { crimson.Quat.axis_angle(axis, angle) }
+
+fn place(t: crimson.Vec3, q: crimson.Quat) -> crimson.Mat4 { crimson.Mat4.trs(t, q, v3(1.0, 1.0, 1.0)) }
+
+fn level(t: crimson.Vec3) -> crimson.Mat4 { crimson.Mat4.translation(t) }
+
+fn tint(c: Rgb) -> crimson.Vec3 {
+    v3((c.r / 255.0).pow(2.2), (c.g / 255.0).pow(2.2), (c.b / 255.0).pow(2.2))
+}
+
+/// The pitches of the piece, low to high; the comb has one tooth for each.
+fn pitches(song: bandage.Song) -> Vec<i32> {
+    let out: Vec<i32> = []
+    for n in song.notes {
+        if song.parts[n.part.to_u64()].percussion { continue }
+        if !out.contains(n.midi) { out.push(n.midi) }
+    }
+    out.sort()
+    out
+}
+
+fn lane(i: u64, count: u64) -> f32 { (i.to_f32() / (count - 1).to_f32() - 0.5) * 0.85 }
+
+/// A tooth reaching from its root towards -X, drooping onto the tape, with a nib at its tip.
+fn tooth_mesh(length: f32, drop: f32) -> crimson.MeshData {
+    let m = soft_box(v3(length, 0.016, 0.0145), 0.0035, 1.0)
+    for p in mut m.positions {
+        let k = 0.5 - p.x / length
+        p.x = p.x - length * 0.5
+        p.y = p.y * (1.0 - 0.45 * k) - drop * k
+        p.z = p.z * (1.0 - 0.25 * k)
+    }
+    let nib = soft_box(v3(0.02, 0.022, 0.011), 0.004, 1.0)
+    m.append(nib, level(v3(-length + 0.012, -drop - 0.006, 0.0)))
+    m.compute_tangents()
+    m
+}
+
+fn build(mut r: crimson.Renderer, song: bandage.Song, look: str) -> Box needs { crimson.Gl } fails { image.Error } {
+    let enamel = look == "C"
+    let cloth = if look == "B" { rgb(214.0, 190.0, 166.0) } else { rgb(233.0, 224.0, 208.0) }
+
+    let linen = r.add_texture(linen_color(cloth), .Color)?
+    let linen_n = r.add_texture(linen_normals(), .Data)?
+    let table_mat = r.add_material(crimson.Material { roughness: 0.92, color_map: linen, normal_map: linen_n, normal_strength: 0.8 })
+    let table = crimson.plane(24.0, 18.0, 4, 0.55)
+    let _ = r.spawn(r.add_mesh(table), table_mat, crimson.IDENTITY)
+
+    let wood_data = if look == "B" { walnut_color(rgb(92.0, 52.0, 30.0), rgb(146.0, 90.0, 50.0)) } else { walnut_color(rgb(52.0, 27.0, 17.0), rgb(116.0, 66.0, 37.0)) }
+    let wood = r.add_texture(wood_data, .Color)?
+    let body_mat = if enamel {
+        r.add_material(crimson.Material { color: tint(rgb(238.0, 234.0, 224.0)), roughness: 0.3, model: .Clearcoat { strength: 0.8 } })
+    } else {
+        r.add_material(crimson.Material { color_map: wood, roughness: 0.42, model: .Clearcoat { strength: 0.7 } })
+    }
+    let satin = r.add_texture(brushed(), .Data)?
+    let brass = r.add_material(crimson.Material { color: tint(rgb(214.0, 190.0, 140.0)), metallic: 1.0, roughness: 1.0, surface_map: satin })
+    let polished = r.add_material(crimson.Material { color: tint(rgb(226.0, 200.0, 146.0)), metallic: 1.0, roughness: 0.2 })
+    let steel = r.add_material(crimson.Material { color: tint(rgb(226.0, 224.0, 222.0)), metallic: 1.0, roughness: 0.34 })
+    let glint = r.add_material(crimson.Material { color: tint(rgb(250.0, 240.0, 220.0)), metallic: 1.0, roughness: 0.14, emissive: v3(0.5, 0.36, 0.18) })
+    let black = r.add_material(crimson.Material { color: tint(rgb(30.0, 24.0, 22.0)), roughness: 0.5 })
+
+    // The body, with a plinth, and the brass bed on top.
+    let body = r.add_mesh(soft_box(v3(1.78, 0.3, 1.46), 0.055, 0.55))
+    let _ = r.spawn(body, body_mat, level(v3(0.43, 0.17, 0.0)))
+    let plinth = r.add_mesh(soft_box(v3(1.86, 0.07, 1.54), 0.03, 0.55))
+    let _ = r.spawn(plinth, body_mat, level(v3(0.43, 0.035, 0.0)))
+    let bed = r.add_mesh(soft_box(v3(1.58, 0.04, 1.3), 0.012, 0.8))
+    let _ = r.spawn(bed, brass, level(v3(0.43, 0.335, 0.0)))
+
+    let screw = r.add_mesh(crimson.cylinder(0.036, 0.03, 0.022, 32))
+    let slot = r.add_mesh(soft_box(v3(0.05, 0.008, 0.009), 0.002, 1.0))
+    let screws: [crimson.Vec3; 6] = [v3(-0.27, 0.362, -0.56), v3(-0.27, 0.362, 0.56), v3(1.13, 0.362, -0.56), v3(1.13, 0.362, 0.56), v3(0.78, 0.665, -0.555), v3(0.5, 0.665, 0.555)]
+    for i in 0..6 {
+        let at = screws[i]
+        let _ = r.spawn(screw, polished, level(at))
+        let _ = r.spawn(slot, black, place(at.add(v3(0.0, 0.011, 0.0)), turn(v3(0.0, 1.0, 0.0), 0.5 + i.to_f32() * 1.3)))
+    }
+
+    // Posts that carry the roller and the comb.
+    let post = r.add_mesh(soft_box(v3(0.15, 0.17, 0.065), 0.02, 1.0))
+    for z in [-0.6f32, 0.6] {
+        let _ = r.spawn(post, brass, level(v3(0.0, 0.425, z)))
+    }
+    let tall = r.add_mesh(soft_box(v3(0.12, 0.3, 0.075), 0.022, 1.0))
+    let _ = r.spawn(tall, brass, level(v3(0.76, 0.49, -0.565)))
+    let _ = r.spawn(tall, brass, level(v3(0.52, 0.49, 0.565)))
+
+    let turning: Vec<(crimson.EntityId, crimson.Vec3, f32)> = []
+    let lie = turn(v3(1.0, 0.0, 0.0), std.f32.HALF_PI)
+    let radius: f32 = 0.09
+    let axis = v3(0.0, HIGH - radius - 0.006, 0.0)
+    let roller = r.add_mesh(crimson.cylinder(radius, radius, 1.1, 64))
+    let _ = r.spawn(roller, polished, place(axis, lie))
+    let axle = r.add_mesh(crimson.cylinder(0.024, 0.024, 1.44, 32))
+    let _ = r.spawn(axle, steel, place(axis, lie))
+    let knob = crimson.cylinder(0.085, 0.085, 0.075, 48)
+    let ridge = soft_box(v3(0.016, 0.075, 0.016), 0.005, 1.0)
+    for i in 0..22 {
+        let a = i.to_f32() / 22.0 * std.f32.TAU
+        let (s, c) = a.sin_cos()
+        knob.append(ridge, level(v3(c * 0.086, 0.0, s * 0.086)))
+    }
+    knob.compute_tangents()
+    let knob_mesh = r.add_mesh(knob)
+    let mark = r.add_mesh(soft_box(v3(0.11, 0.008, 0.014), 0.003, 1.0))
+    for z in [-0.76f32, 0.76] {
+        let at = v3(0.0, axis.y, z)
+        let e = r.spawn(knob_mesh, brass, place(at, lie))
+        turning.push((e, at, 0.0))
+        let face = v3(0.0, axis.y, z + (if z > 0.0 { 0.041 } else { -0.041 }))
+        let m = r.spawn(mark, black, place(face, lie))
+        turning.push((m, face, 0.0))
+    }
+
+    // The crank on the front face.
+    let cranks: Vec<(crimson.EntityId, crimson.Vec3, crimson.Vec3)> = []
+    let hub = v3(0.86, 0.19, 0.76)
+    let boss = r.add_mesh(crimson.cylinder(0.075, 0.062, 0.07, 40))
+    let _ = r.spawn(boss, polished, place(hub, lie))
+    let arm = r.add_mesh(soft_box(v3(0.21, 0.05, 0.035), 0.016, 1.0))
+    let a = r.spawn(arm, polished, crimson.IDENTITY)
+    cranks.push((a, hub, v3(0.09, 0.0, 0.055)))
+    let grip = r.add_mesh(crimson.capsule(0.045, 0.09, 32))
+    let grip_mat = if enamel { black } else { r.add_material(crimson.Material { color: tint(rgb(236.0, 226.0, 205.0)), roughness: 0.28 }) }
+    let g = r.spawn(grip, grip_mat, crimson.IDENTITY)
+    cranks.push((g, hub, v3(0.18, 0.0, 0.14)))
+
+    // The comb: a slanted back plate, long teeth for low notes.
+    let keys = pitches(song)
+    let count = keys.len()
+    let bar = r.add_mesh(soft_box(v3(0.14, 0.045, 1.2), 0.012, 1.0))
+    let lean: f32 = (0.28f32).atan2(0.85)
+    let _ = r.spawn(bar, steel, place(v3(0.695, ROOT - 0.012, 0.0), turn(v3(0.0, 1.0, 0.0), -lean)))
+    let teeth: Vec<Tooth> = []
+    for i in 0..count {
+        let k = i.to_f32() / (count - 1).to_f32()
+        let length = 0.56 + 0.27 * (1.0 - k)
+        let anchor = v3(length, ROOT, lane(i, count))
+        let onsets: Vec<f32> = []
+        for n in song.notes {
+            if n.midi == keys[i] && !song.parts[n.part.to_u64()].percussion { onsets.push(n.at.to_f32()) }
+        }
+        let mesh = r.add_mesh(tooth_mesh(length, ROOT - HIGH - 0.024))
+        let entity = r.spawn(mesh, steel, level(anchor))
+        teeth.push(Tooth { entity, anchor, length, onsets })
+    }
+
+    // The tape.
+    let holes: Vec<Hole> = []
+    for n in song.notes {
+        if song.parts[n.part.to_u64()].percussion { continue }
+        for i in 0..count {
+            if keys[i] == n.midi { holes.push(Hole { along: n.at.to_f32() * SPEED, across: lane(i, count) }) }
+        }
+    }
+    let cloth_n = r.add_texture(tape_normals(), .Data)?
+    let pieces: Vec<crimson.MaterialId> = []
+    let first_piece: i32 = -3
+    let last_piece: i32 = (42.0 * SPEED / PIECE).to_i32() + 3
+    for j in first_piece..last_piece {
+        let tex = r.add_texture(tape_color(j.to_f32() * PIECE, holes.view_of(), 1024), .Color)?
+        pieces.push(r.add_material(crimson.Material { color_map: tex, normal_map: cloth_n, roughness: 0.82, blend: .Masked { cutoff: 0.5 }, double_sided: true }))
+    }
+    let per: i64 = (PIECE / SLAT + 0.5).to_i64()
+    let slats: Vec<crimson.EntityId> = []
+    let first_slat: i64 = first_piece.to_i64() * per
+    for p in 0..pieces.len() {
+        for s in 0..per.to_u64() {
+            let u0 = s.to_f32() / per.to_f32()
+            let u1 = (s + 1).to_f32() / per.to_f32()
+            let mesh = r.add_mesh(sheet(SLAT, TAPE, u1, u0, 0.0, 1.0))
+            slats.push(r.spawn(mesh, pieces[p], level(v3(0.0, -40.0, 0.0))))
+        }
+    }
+
+    // The loose plaster with its drop, and a roll of crepe bandage further back.
+    let loose = r.add_texture(loose_color(), .Color)?
+    let loose_n = r.add_texture(loose_normals(), .Data)?
+    let loose_mat = r.add_material(crimson.Material { color_map: loose, normal_map: loose_n, roughness: 0.74, blend: .Masked { cutoff: 0.5 }, double_sided: true })
+    let strip = r.add_mesh(sheet(LOOSE, LOOSE_WIDE, 0.0, 1.0, 0.0, 1.0))
+    let spot = if look == "B" { v3(-0.62, 0.008, 1.12) } else { v3(-0.62, 0.008, 1.02) }
+    let _ = r.spawn(strip, loose_mat, place(spot, turn(v3(0.0, 1.0, 0.0), 0.2)))
+
+    let gauze = r.add_texture(gauze_color(), .Color)?
+    let gauze_mat = r.add_material(crimson.Material { color_map: gauze, roughness: 0.95 })
+    let roll = r.add_mesh(crimson.cylinder(0.34, 0.34, 0.62, 64))
+    let roll_at = v3(1.85, 0.31, -1.35)
+    let _ = r.spawn(roll, gauze_mat, level(roll_at))
+    let core = r.add_mesh(crimson.cylinder(0.1, 0.1, 0.63, 40))
+    let _ = r.spawn(core, black, level(roll_at))
+    let ring = r.add_mesh(crimson.torus(0.22, 0.008, 64, 8))
+    let _ = r.spawn(ring, gauze_mat, level(roll_at.add(v3(0.0, 0.312, 0.0))))
+
+    light(mut r, look)
+    Box { slats, first_slat, teeth, steel, glint, turning, cranks }
+}
+
+fn light(mut r: crimson.Renderer, look: str) {
+    r.environment.sun = v3(-0.62, 0.62, 0.12)
+    r.environment.sun_illuminance = 11.0
+    r.environment.sun_radius = 3.0
+    r.environment.sun_tint = v3(1.0, 0.95, 0.9)
+    r.environment.sky_tint = v3(1.6, 1.3, 1.08)
+    r.environment.ground = v3(0.75, 0.66, 0.56)
+    r.environment.haze = 0.0
+    r.settings.manual_exposure = 0.27
+    r.settings.saturation = 1.12
+    r.settings.contrast = 0.1
+    r.settings.bloom = 0.04
+    r.settings.vignette = 0.08
+    r.settings.occlusion_radius = 0.35
+    r.settings.shadow_distance = 14.0
+    r.settings.reflection_roughness = 0.6
+    r.settings.sharpness = 0.45
+    // A window to the left and a warm lamp low at the right, for the glints in the metal.
+    let _ = r.add_light(crimson.Light { position: v3(1.9, 1.5, 1.4), color: v3(1.0, 0.78, 0.55), intensity: 3.2, range: 7.0, radius: 0.3, shadows: true })
+    let _ = r.add_light(crimson.Light { position: v3(-0.6, 1.7, -1.6), color: v3(1.0, 0.94, 0.88), intensity: 2.6, range: 8.0, radius: 0.5 })
+    let _ = r.add_light(crimson.Light { position: v3(0.3, 2.4, 0.9), color: v3(0.92, 0.95, 1.0), intensity: 1.2, range: 9.0, radius: 0.8 })
+    if look == "B" {
+        r.environment.sun = v3(-0.75, 0.42, -0.2)
+        r.environment.sun_tint = v3(1.0, 0.82, 0.64)
+    }
+}
+
+/// Where the picture is taken from: A over the bench, B low and close, C from above.
+fn camera(look: str) -> crimson.Camera {
+    let (eye, at, fov) = match look {
+        "B" => (v3(-1.45, 1.42, 1.95), v3(0.14, 0.45, 0.0), 0.62f32),
+        "C" => (v3(-0.35, 3.45, 1.9), v3(0.05, 0.25, 0.1), 0.6f32),
+        _ => (v3(-1.1, 2.6, 3.15), v3(-0.33, 0.28, 0.0), 0.56f32),
+    }
+    crimson.Camera.look_at(eye, at, fov)
+}
+
+/// The lens stays on the teeth that read.
+fn focus(mut r: crimson.Renderer, look: str) {
+    let cam = camera(look)
+    r.settings.aperture = if look == "B" { 0.045 } else { 0.035 }
+    r.settings.focus = cam.position.sub(v3(0.12, HIGH, 0.12)).length()
+}
+
+/// Put everything that moves where it is `now` seconds into the piece.
+fn pose(mut r: crimson.Renderer, box: Box, now: f32) {
+    let z = v3(0.0, 0.0, 1.0)
+    for i in 0..box.slats.len() {
+        let k = box.first_slat + i.to_i64()
+        let right = now * SPEED - k.to_f32() * SLAT
+        let left = right - SLAT
+        if right < -7.0 || left > 6.0 {
+            r.teleport(box.slats[i], level(v3(0.0, -40.0, 0.0)))
+            continue
+        }
+        let dy = path(right) - path(left)
+        let chord = (SLAT * SLAT + dy * dy).sqrt()
+        let mid = v3((left + right) * 0.5, (path(left) + path(right)) * 0.5, 0.0)
+        r.set_transform(box.slats[i], crimson.Mat4.trs(mid, turn(z, dy.atan2(SLAT)), v3(chord / SLAT * 1.004, 1.0, 1.0)))
+    }
+    for i in 0..box.teeth.len() {
+        let t = box.teeth[i]
+        // The pin takes the tooth up just before the note and lets it ring.
+        let lift: f32 = 0.0
+        let fresh = false
+        for on in t.onsets {
+            let age = now - on
+            if age < -0.09 { break }
+            if age < 0.0 {
+                lift = 0.075 * smooth(-0.09, 0.0, age)
+            } else if age < 0.7 {
+                lift = 0.075 * (-age / 0.17).exp() * (age * 7.5 * std.f32.TAU).cos()
+                fresh = age < 0.13
+            }
+        }
+        lift = lift.max(-0.008)
+        r.set_transform(t.entity, place(t.anchor, turn(z, -lift / t.length)))
+        r.set_material(t.entity, if fresh { box.glint } else { box.steel })
+    }
+    let lie = turn(v3(1.0, 0.0, 0.0), std.f32.HALF_PI)
+    let angle = -now * SPEED / 0.09
+    for (e, at, _) in box.turning {
+        r.set_transform(e, place(at, turn(z, angle).mul(lie)))
+    }
+    for (e, hub, offset) in box.cranks {
+        let q = turn(z, -now * 2.2)
+        let at = hub.add(q.rotate(offset))
+        let shape = if offset.x > 0.12 { q.mul(lie) } else { q }
+        r.set_transform(e, place(at, shape))
+    }
+}
