@@ -123,7 +123,8 @@ Music Library on the [Internet Archive](https://archive.org/details/317610415462
 
 ## WebAssembly
 
-The pure core (`parse`, `check`, `notes`, `roll`, and `render` with built-in voices) compiles to a
+The pure core (`parse`, `check`, `notes`, `roll`, `to_midi`, `render` with built-in voices, and
+`listen` on what it rendered) compiles to a
 standalone `wasm32-unknown-unknown` module with zero host imports:
 
 ```sh
@@ -133,7 +134,7 @@ node web/bench.mjs
 
 Measured with Blood 0.0.19 (`--release`) and Node 22:
 
-- `web/bandage.wasm`: 546 KB raw (194 KB gzipped), zero imports.
+- `web/bandage.wasm`: 602 KB raw (212 KB gzipped), zero imports.
 - 10 s stereo 48 kHz render (4 built-in parts, room, tape wobble, LUFS mastering): 1.27 s.
 - `web/index.html` is a bare page (Alda textarea, mix JSON, Check, Roll, Play) using Web Audio.
 

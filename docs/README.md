@@ -14,6 +14,9 @@ Files made from the package and from `songs/danse.alda`:
 | File | How |
 |---|---|
 | `bandage.wasm` | `./web/build.sh`, then copy `web/bandage.wasm` here |
+| `media/step-d.mid`, `img/step-d-roll.svg` | MIDI and roll of the tune in step four, as the package writes them (a test compares them) |
+| `media/step-a.mp3` to `step-d.mp3`, `img/step-a.svg` to `step-d.svg` | the four steps for readers without JavaScript: built-in voices at 64 kbit/s, and their strips |
+| `img/step-box.webp` | `scene still --song waltz-step.alda --at 2.9 --size 1280x720`, cut to 1100x619 at 130,60, 960 wide |
 | `img/hero.webp` | `scene still --at 13.2 --size 1920x1080 --out hero.png`, WebP quality 82; `hero-960.webp` is half size, quality 80 |
 | `media/box.webm`, `box.mp4` | `scene frames --from 0 --to 42 --fps 30 --size 1280x720` piped into ffmpeg; VP9 and H.264, two passes, 540 kbit/s |
 | `media/good.mp3`, `hurt.mp3` | renders of `danse.mix.json` and `danse-hurt.mix.json` with GeneralUser GS, MP3 at 96 kbit/s |
@@ -32,3 +35,10 @@ out/scene.exe frames --size 1280x720 --fps 30 |
 
 The printouts of `listen` in `index.html` are typed in by hand: change them when the mixes or the
 check change. OpenMono in `fonts/` is under the SIL Open Font License, see `fonts/OFL.txt`.
+
+`bandage-glue.js` calls the package; the page's worker and the tests share it. The four tunes and the
+pieces of the large editor are checked against the shipped wasm:
+
+```sh
+node --test web/site.test.mjs
+```

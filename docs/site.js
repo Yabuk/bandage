@@ -4,6 +4,15 @@ const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 const clockText = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 
+/// Fade a sound out and stop it.
+function hush(ctx, src, fade) {
+  const t = ctx.currentTime;
+  fade.gain.cancelScheduledValues(t);
+  fade.gain.setValueAtTime(fade.gain.value, t);
+  fade.gain.linearRampToValueAtTime(0, t + 0.03);
+  src.stop(t + 0.035);
+}
+
 // ---- one player for the page: both mixes run together, a switch only moves two gains ----
 const LENGTH = 42;
 const player = {
@@ -32,16 +41,20 @@ const player = {
       const src = this.ctx.createBufferSource();
       const gain = this.ctx.createGain();
       src.buffer = this.buffers[name];
+      // In and out over a few milliseconds, so that a jump or a pause never clicks.
+      const fade = this.ctx.createGain();
+      fade.gain.setValueAtTime(0, this.started);
+      fade.gain.linearRampToValueAtTime(1, this.started + 0.015);
       gain.gain.value = name === this.mix ? 1 : 0;
-      src.connect(gain).connect(this.ctx.destination);
+      src.connect(gain).connect(fade).connect(this.ctx.destination);
       src.start(this.started, this.offset);
       this.gains[name] = gain;
-      this.nodes.push(src);
+      this.nodes.push([src, fade]);
     }
     this.playing = true;
   },
   halt() {
-    for (const n of this.nodes) n.stop();
+    for (const [src, fade] of this.nodes) hush(this.ctx, src, fade);
     this.nodes = [];
   },
   pause() {
@@ -186,7 +199,7 @@ function settle() {
 }
 function buttons() {
   for (const b of playButtons) {
-    b.textContent = player.playing ? "pause" : "play";
+    b.textContent = player.playing ? "pause" : b.dataset.play === "after" && b.closest(".actions") ? "play the box" : "play";
     b.setAttribute("aria-label", player.playing ? "Pause" : b.dataset.play === "after" ? "Play the piece" : "Play the mix that is selected");
   }
 }
@@ -209,7 +222,7 @@ for (const b of playButtons) {
       b.textContent = "no sound";
       return;
     }
-    stopEditor();
+    quiet();
     player.start(player.offset);
     buttons();
     tick();
@@ -257,128 +270,441 @@ fetch("data/danse.json").then(r => r.json()).then(data => {
   paint();
 });
 
-// ---- the editor: the package in a worker, loaded when the reader gets near ----
-const alda = $("#alda");
-const status = $("#ed-status");
-const edPlay = $("#ed-play");
-let worker = null, job = 0, watchdog = 0, edSource = null, edCtx = null, rollUrl = "";
+// ---- the editors: the package in a worker, loaded when the reader gets near ----
+let worker = null, asked = 0;
+const waiting = new Map();
+/// Ask the package one thing. A question that takes over 10 seconds is given up.
+function ask(kind, alda) {
+  if (!worker) {
+    worker = new Worker("worker.js");
+    worker.onmessage = ({ data }) => {
+      const w = waiting.get(data.id);
+      if (!w) return;
+      waiting.delete(data.id);
+      clearTimeout(w.timer);
+      if (data.failed) w.reject(Object.assign(new Error(data.failed), { gone: true }));
+      else if (data.error !== undefined) w.reject(new Error(data.error));
+      else w.resolve(data);
+    };
+    worker.onerror = () => drop("the package did not start", true);
+  }
+  return new Promise((resolve, reject) => {
+    const id = ++asked;
+    // Every question queued before this one gets its time too.
+    const timer = setTimeout(() => drop("that took more than 10 seconds and was stopped"), 10000 + 3000 * waiting.size);
+    waiting.set(id, { resolve, reject, timer });
+    worker.postMessage({ id, kind, alda });
+  });
+}
+function drop(why, gone = false) {
+  worker?.terminate();
+  worker = null;
+  for (const w of waiting.values()) {
+    clearTimeout(w.timer);
+    w.reject(Object.assign(new Error(why), { gone, slow: true }));
+  }
+  waiting.clear();
+}
 
-function fallback(why) {
-  $("#editor").hidden = true;
-  const note = $("#wasm-note");
-  note.hidden = false;
-  note.firstChild.textContent = `The editor cannot run here (${why}). Clone the repository and run `;
+/// What the parser says, in plain words.
+function plain(message) {
+  const quoted = message.match(/"([^"]*)"/)?.[1] ?? "";
+  if (/unknown instrument/.test(message)) return `There is no instrument called “${quoted}”. Try music-box, accordion, reed-organ or upright-bass.`;
+  if (/needs a part|expected a part|expected : after/.test(message)) return "Say who plays first: an instrument and a colon, like music-box:";
+  if (/unknown word|not a note or rest|empty note/.test(message)) return `“${quoted}” means nothing here. Notes are the letters a to g, and r is a rest.`;
+  if (/not a note length|unknown length|length must/.test(message)) return `“${quoted}” has a length I cannot read. After a note write 1, 2, 4 or 8.`;
+  if (/missing \)/.test(message)) return "A bracket was opened with ( and never closed.";
+  if (/missing \]/.test(message)) return "A bracket was opened with [ and never closed.";
+  if (/note -?\d+ is outside/.test(message)) return "That note is too high or too low for any instrument.";
+  return message;
 }
-function stopEditor() {
-  if (edSource) {
-    edSource.onended = null;
-    edSource.stop();
-    edSource = null;
+
+let now = null; // the editor's sound that is playing: { editor, src, fade, from }
+let edCtx = null;
+function quiet() {
+  if (!now) return;
+  const { editor, src, fade } = now;
+  now = null;
+  src.onended = null;
+  hush(edCtx, src, fade);
+  editor.button.textContent = "play";
+  editor.draw();
+}
+
+class Editor {
+  constructor(root) {
+    this.root = root;
+    this.text = $("textarea", root);
+    this.canvas = $("canvas.punch", root);
+    this.button = $(".go", root);
+    this.status = $(".say-status", root);
+    this.error = $(".error", root);
+    this.notes = [];
+    this.lost = new Set();
+    this.version = 0;
+    this.seen = false;
+    this.canvas.hidden = false;
+    this.button.hidden = false;
+    this.text.addEventListener("input", () => this.changed());
+    this.text.addEventListener("keydown", e => {
+      if (e.key !== "Enter" || !(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      this.button.click();
+    });
+    this.button.addEventListener("click", () => (now?.editor === this ? quiet() : this.play()));
+    this.grow();
+    this.draw();
   }
-  edPlay.textContent = "play";
-}
-function startWorker() {
-  worker = new Worker("worker.js");
-  worker.onmessage = onReply;
-  worker.onerror = () => fallback("the worker did not start");
-}
-function send(kind) {
-  if (!worker) startWorker();
-  job += 1;
-  clearTimeout(watchdog);
-  watchdog = setTimeout(() => {
-    worker.terminate();
-    worker = null;
-    status.textContent = "that took more than 10 seconds and was stopped";
-    edPlay.disabled = false;
-  }, 10000);
-  worker.postMessage({ kind, job, alda: alda.value });
-}
-function onReply({ data }) {
-  if (data.kind === "failed") return fallback(data.why);
-  if (data.job !== job) return;
-  clearTimeout(watchdog);
-  edPlay.disabled = false;
-  const box = $("#ed-error");
-  // Remarks and roll of the last good text stay, faded, while there is an error.
-  $("#editor").classList.toggle("stale", Boolean(data.error));
-  if (data.error) {
-    const [line, column, ...rest] = data.error.split("\t");
+  grow() {
+    this.text.style.height = "auto";
+    this.text.style.height = `${this.text.scrollHeight + 2}px`;
+  }
+  changed() {
+    this.version += 1;
+    this.lost = new Set();
+    this.grow();
+    clearTimeout(this.typing);
+    this.typing = setTimeout(() => this.look(), 160);
+  }
+  fail(err) {
+    if (err.gone) return noEditor(err.message);
+    if (err.slow) {
+      this.status.textContent = err.message;
+      return;
+    }
+    const [line, column, ...rest] = err.message.split("\t");
     const known = rest.length > 0;
-    box.hidden = false;
-    $("p", box).textContent = known ? `line ${line}, column ${column}: ${rest.join(" ")}` : data.error;
-    const source = alda.value.split("\n")[Number(line) - 1] ?? "";
-    $("pre", box).textContent = known ? `${source}\n${" ".repeat(Math.max(0, Number(column) - 1))}^` : "";
-    status.textContent = "not playable yet";
-    edPlay.disabled = true;
-    return;
+    this.error.hidden = false;
+    this.root.classList.add("stale");
+    $("p", this.error).textContent = known ? `Line ${line}: ${plain(rest.join(" "))}` : err.message;
+    const source = this.text.value.split("\n")[Number(line) - 1] ?? "";
+    // A window round the spot, so the caret stays under it on a narrow screen.
+    const at = Math.max(0, Number(column) - 1), start = Math.max(0, at - 22);
+    $("pre", this.error).textContent = known ? `${source.slice(start, start + 30)}\n${" ".repeat(at - start)}^` : "";
+    this.status.textContent = "";
   }
-  box.hidden = true;
-  if (data.kind === "look") {
-    const rows = data.remarks.split("\n").filter(Boolean).map(r => r.split("\t"));
-    $("#ed-remarks").replaceChildren(...rows.map(([line, bar, kind, message]) => {
+  async look() {
+    const version = this.version;
+    try {
+      const data = await ask("look", this.text.value);
+      if (version !== this.version) return;
+      this.error.hidden = true;
+      this.root.classList.remove("stale");
+      this.notes = data.notes;
+      this.status.textContent = data.notes.length ? "" : "Nothing to play yet.";
+      this.draw();
+      this.looked(data);
+    } catch (err) {
+      if (version === this.version) this.fail(err);
+    }
+  }
+  looked() {}
+  async play() {
+    const version = this.version;
+    edCtx ||= new AudioContext();
+    edCtx.resume();
+    player.pause();
+    buttons();
+    settle();
+    this.button.textContent = "wait";
+    try {
+      const data = await ask("play", this.text.value);
+      this.button.textContent = "play";
+      // The text moved on while it rendered: play what is there now.
+      if (version !== this.version) return this.play();
+      this.error.hidden = true;
+      this.notes = data.notes;
+      this.lost = new Set(data.lost.map(l => l.index));
+      const frames = data.pcm.length / 2;
+      if (!frames || !data.notes.length) {
+        this.status.textContent = "Nothing to play yet.";
+        return;
+      }
+      const buffer = edCtx.createBuffer(2, frames, 48000);
+      const left = buffer.getChannelData(0), right = buffer.getChannelData(1);
+      for (let i = 0; i < frames; i++) {
+        left[i] = data.pcm[2 * i];
+        right[i] = data.pcm[2 * i + 1];
+      }
+      quiet();
+      player.pause();
+      const src = edCtx.createBufferSource(), fade = edCtx.createGain();
+      src.buffer = buffer;
+      src.connect(fade).connect(edCtx.destination);
+      src.onended = quiet;
+      src.start();
+      now = { editor: this, src, fade, from: edCtx.currentTime };
+      this.button.textContent = "stop";
+      const names = data.lost.slice(0, 3).map(l => `${l.part} ${l.name.toLowerCase()}`).join(", ");
+      this.status.textContent = !data.lost.length ? "Every note can be heard."
+        : `${data.lost.length} ${data.lost.length > 1 ? "notes get" : "note gets"} lost: ${names}${data.lost.length > 3 ? " and more" : ""}. Marked red.`;
+      this.follow();
+    } catch (err) {
+      this.button.textContent = "play";
+      this.fail(err);
+    }
+  }
+  follow() {
+    if (now?.editor !== this) return;
+    this.draw();
+    requestAnimationFrame(() => this.follow());
+  }
+  /// The strip: as far along as a note's time, as high as its pitch.
+  draw() {
+    const [g, w, h] = fit(this.canvas);
+    if (!w) return;
+    g.fillStyle = "#e4c7a8";
+    g.beginPath();
+    g.roundRect(0, 0, w, h, 14);
+    g.fill();
+    g.strokeStyle = "#c9a582";
+    g.lineWidth = 1.4;
+    g.setLineDash([7, 5]);
+    g.beginPath();
+    g.moveTo(12, 7); g.lineTo(w - 12, 7);
+    g.moveTo(12, h - 7); g.lineTo(w - 12, h - 7);
+    g.stroke();
+    g.setLineDash([]);
+    const notes = this.notes.filter(n => n.midi > 1 || !/perc/.test(n.part));
+    const end = Math.max(1, ...notes.map(n => n.at + n.length));
+    const low = Math.min(...notes.map(n => n.midi));
+    const high = Math.max(low + 12, ...notes.map(n => n.midi));
+    const pace = Math.min(90, (w - 40) / end);
+    const radius = Math.max(1.6, Math.min(4.5, pace / 9));
+    this.notes.forEach((n, i) => {
+      const x = 20 + radius + n.at * pace, y = h - 15 - ((n.midi - low) / (high - low)) * (h - 30);
+      const lost = this.lost.has(i);
+      g.fillStyle = lost ? "#a90f2b" : "#4a3127";
+      g.beginPath();
+      g.arc(x, y, radius, 0, 7);
+      g.fill();
+      if (lost) {
+        g.strokeStyle = "#a90f2b";
+        g.lineWidth = 1.5;
+        g.beginPath();
+        g.arc(x, y, radius + 3, 0, 7);
+        g.stroke();
+      }
+    });
+    if (now?.editor === this) {
+      const x = 20 + (edCtx.currentTime - now.from) * pace;
+      g.fillStyle = "#a90f2b";
+      g.fillRect(x, 0, 2, h);
+    }
+    this.canvas.setAttribute("aria-label", `The plaster strip, punched with ${this.notes.length} holes`);
+  }
+}
+
+// ---- step four also feeds "one page, many things" ----
+let tilesSeen = false;
+let tune = $("#step-d").value, rollUrl = "", pictured = "";
+function picture(img, svg, old) {
+  URL.revokeObjectURL(old);
+  const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+  img.src = url;
+  img.hidden = false;
+  return url;
+}
+let sound = null;
+async function paintTiles() {
+  const text = tune;
+  if (text === pictured) return;
+  pictured = text;
+  try {
+    const look = await ask("look", text);
+    const play = await ask("play", text);
+    if (text !== tune) return;
+    rollUrl = picture($("#tune-roll"), look.roll, rollUrl);
+    sound = play.pcm;
+    drawWave();
+    for (const b of $$("#get-wav, #get-midi")) b.hidden = b.disabled = false;
+  } catch {
+    pictured = "";
+  }
+}
+function drawWave() {
+  if (!sound) return;
+  const canvas = $("#tune-wave");
+  canvas.hidden = false;
+  const [g, w, h] = fit(canvas);
+  g.fillStyle = "#8a5d47";
+  const per = Math.floor(sound.length / Math.max(1, Math.floor(w / 3)));
+  for (let x = 0, i = 0; x < w - 2 && i < sound.length; x += 3, i += per) {
+    let top = 0;
+    for (let j = i; j < i + per && j < sound.length; j += 2) top = Math.max(top, Math.abs(sound[j]));
+    const tall = Math.max(1, top * h * 0.95);
+    g.fillRect(x, (h - tall) / 2, 2, tall);
+  }
+}
+function save(name, type, bytes) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([bytes], { type }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+/// 16-bit stereo WAV.
+function wav(pcm) {
+  const view = new DataView(new ArrayBuffer(44 + pcm.length * 2));
+  const tag = (at, s) => [...s].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
+  tag(0, "RIFF"); view.setUint32(4, 36 + pcm.length * 2, true); tag(8, "WAVEfmt ");
+  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 2, true);
+  view.setUint32(24, 48000, true); view.setUint32(28, 192000, true); view.setUint16(32, 4, true); view.setUint16(34, 16, true);
+  tag(36, "data"); view.setUint32(40, pcm.length * 2, true);
+  for (let i = 0; i < pcm.length; i++) view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i])) * 32767, true);
+  return view.buffer;
+}
+$("#get-wav").addEventListener("click", () => save("tune.wav", "audio/wav", wav(sound)));
+$("#get-midi").addEventListener("click", async () => {
+  const { midi } = await ask("midi", tune);
+  save("tune.mid", "audio/midi", midi);
+});
+
+// ---- the large editor, its pieces and the link to share ----
+const PIECES = {
+  tune: null,
+  lullaby: `#! metre 3/4
+(tempo! 90)
+music-box:
+o5 r4 r e8 e | g2 e8 e | g2 e8 g | >c4 <b4. a8 |
+a4 g d8 e | f4 d d8 e | f2 d8 f | b8 a g4 b | >c2.
+reed-organ:
+r2. | o4 c2. | c | c | f | d | d | d | e
+upright-bass:
+r2. | o3 c4 r r | c r r | c r r | f r r |
+d r r | g r r | g r r | c r r`,
+  waltz: `#! metre 3/4
+(tempo! 160)
+music-box:
+o5 e4 g >c | <b2 g4 | a4 f a | g2. |
+f4 a >d | c2 <a4 | g4 b d | c2.
+upright-bass:
+o3 c4 r r | g r r | f r r | c r r |
+d r r | f r r | g r r | c r r
+accordion:
+r4 e/g e/g | r d/g d/g | r f/a f/a | r e/g e/g |
+r f/a f/a | r f/a f/a | r d/g d/g | r e/g e/g`,
+  danse: `#! metre 3/4
+(tempo! 108)
+# midnight: the clock strikes twelve
+reed-organ:
+r2. | (vol 56) o3 f+2./a2./>d2. |
+<f+2./a2./>d2. | <f+2./a2./>d2. |
+%tritone (tempo! 168)
+r2. | r | r | r2 o3 f+4/a4/>d4 |
+music-box:
+o5 d4 d d | d d d | d d d | d d d |
+# then the fiddle tunes up
+violin:
+@tritone
+o4 a2./>e-2. | <g2./>d2. |
+<a8/>e-8 <a8/>e-8 <a4/>e-4 r4 |
+<a4/>e-4 r <d4/f+4/a4 |`,
+};
+
+function pack(text) {
+  return btoa(String.fromCharCode(...new TextEncoder().encode(text))).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+}
+function unpack(hash) {
+  if (!hash.startsWith("#t=") || hash.length > 12000) return null;
+  try {
+    const raw = atob(hash.slice(3).replaceAll("-", "+").replaceAll("_", "/"));
+    return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(raw, c => c.charCodeAt(0)));
+  } catch {
+    return null;
+  }
+}
+
+let big = null;
+const editors = [];
+function noEditor(why) {
+  quiet();
+  for (const el of $$(".go, .punch:is(canvas), #editor")) el.hidden = true;
+  for (const note of [$("#wasm-note"), $("#write-note")]) {
+    note.hidden = false;
+    note.textContent = `The editors cannot run here (${why}).`;
+  }
+}
+
+if (window.WebAssembly && window.Worker) {
+  $("#wasm-note").hidden = true;
+  $("#write-note").hidden = true;
+  $("#editor").hidden = false;
+  for (const el of $$(".step")) editors.push(new Editor(el));
+  editors[3].looked = function () {
+    tune = this.text.value;
+    clearTimeout(this.later);
+    if (tilesSeen) this.later = setTimeout(paintTiles, 600);
+  };
+
+  const shared = unpack(location.hash);
+  $("#alda").value = shared ?? tune;
+  big = new Editor($("#big"));
+  editors.push(big);
+  let bigRoll = "";
+  big.looked = data => {
+    bigRoll = picture($("#ed-roll"), data.roll, bigRoll);
+    $("#ed-remarks").replaceChildren(...data.remarks.slice(0, 8).map(r => {
       const li = document.createElement("li");
       const where = document.createElement("b");
-      where.textContent = `${kind}, line ${line}`;
+      where.textContent = `line ${r.line}`;
       const what = document.createElement("span");
-      what.textContent = `bar ${bar}: ${message}`;
+      what.textContent = `bar ${r.bar}: ${r.message}`;
       li.append(where, what);
       return li;
     }));
-    status.textContent = `${data.notes} notes, ${rows.length ? `${rows.length} remark${rows.length > 1 ? "s" : ""}` : "no remarks"}`;
-    URL.revokeObjectURL(rollUrl);
-    rollUrl = URL.createObjectURL(new Blob([data.svg], { type: "image/svg+xml" }));
-    const img = $("#ed-roll");
-    img.src = rollUrl;
-    img.hidden = false;
-  } else {
-    const frames = data.pcm.length / 2;
-    const buffer = edCtx.createBuffer(2, frames, 48000);
-    const left = buffer.getChannelData(0), right = buffer.getChannelData(1);
-    for (let i = 0; i < frames; i++) {
-      left[i] = data.pcm[2 * i];
-      right[i] = data.pcm[2 * i + 1];
+  };
+  const pick = name => {
+    quiet();
+    for (const b of $$("[data-piece]")) b.setAttribute("aria-pressed", String(b.dataset.piece === name));
+    $("#alda").value = PIECES[name] ?? tune;
+    $("#link").hidden = true;
+    big.changed();
+  };
+  for (const b of $$("[data-piece]")) b.addEventListener("click", () => pick(b.dataset.piece));
+  if (shared !== null) for (const b of $$("[data-piece]")) b.setAttribute("aria-pressed", "false");
+
+  $("#share").addEventListener("click", async () => {
+    history.replaceState(null, "", `#t=${pack($("#alda").value)}`);
+    const field = $("#link");
+    field.value = location.href;
+    field.hidden = false;
+    try {
+      await navigator.clipboard.writeText(location.href);
+      big.status.textContent = "Link copied.";
+    } catch {
+      field.select();
+      big.status.textContent = "Copy the link below.";
     }
-    stopEditor();
-    edSource = edCtx.createBufferSource();
-    edSource.buffer = buffer;
-    edSource.connect(edCtx.destination);
-    edSource.onended = stopEditor;
-    edSource.start();
-    edPlay.textContent = "stop";
-    status.textContent = `rendered ${(frames / 48000).toFixed(1)} s in ${(data.ms / 1000).toFixed(1)} s`;
+  });
+  addEventListener("hashchange", () => {
+    const text = unpack(location.hash);
+    if (text === null) return;
+    $("#alda").value = text;
+    big.changed();
+    $("#write").scrollIntoView();
+  });
+
+  // Each part of the page wakes the package only when it comes into view.
+  const wake = (el, fn) => {
+    const seen = new IntersectionObserver(entries => {
+      if (!entries.some(e => e.isIntersecting)) return;
+      seen.disconnect();
+      fn();
+    }, { rootMargin: "200px" });
+    seen.observe(el);
+  };
+  for (const editor of editors) wake(editor.root, () => editor.look());
+  wake($("#page"), () => {
+    tilesSeen = true;
+    paintTiles();
+  });
+  if (shared !== null) $("#write").scrollIntoView();
+}
+addEventListener("resize", () => {
+  for (const e of editors) {
+    e.grow();
+    e.draw();
   }
-}
-
-let typing = 0;
-alda.addEventListener("input", () => {
-  clearTimeout(typing);
-  stopEditor();
-  typing = setTimeout(() => send("look"), 350);
+  drawWave();
 });
-edPlay.addEventListener("click", () => {
-  if (edSource) return stopEditor();
-  edCtx ||= new AudioContext();
-  edCtx.resume();
-  player.pause();
-  buttons();
-  settle();
-  edPlay.disabled = true;
-  status.textContent = "rendering…";
-  send("play");
-});
-
-function openEditor() {
-  if (!window.WebAssembly || !window.Worker) return fallback("this browser has no WebAssembly");
-  send("look");
-}
-if (window.WebAssembly && window.Worker) {
-  $("#editor").hidden = false;
-  $("#wasm-note").hidden = true;
-}
-const near = new IntersectionObserver(entries => {
-  if (!entries.some(e => e.isIntersecting)) return;
-  near.disconnect();
-  openEditor();
-}, { rootMargin: "300px" });
-near.observe($("#write"));
