@@ -1,0 +1,610 @@
+namespace bandage
+
+// Standard MIDI files: format 1 on the way out, formats 0 and 1 on the way in.
+
+const MD_DIV: u64 = 480
+
+fn md_trouble(pos: u64, move msg: str) -> () fails { Trouble } {
+    fail trouble(1, pos.to_u32() + 1, msg)
+}
+
+fn md_push_u16_be(mut out: std.bytes.Bytes, v: u32) {
+    out.push_byte(((v >> 8) & 255u32).to_u8())
+    out.push_byte((v & 255u32).to_u8())
+}
+
+fn md_push_u32_be(mut out: std.bytes.Bytes, v: u64) {
+    out.push_byte(((v >> 24) & 255u64).to_u8())
+    out.push_byte(((v >> 16) & 255u64).to_u8())
+    out.push_byte(((v >> 8) & 255u64).to_u8())
+    out.push_byte((v & 255u64).to_u8())
+}
+
+fn md_push_vlq(mut out: std.bytes.Bytes, value: u64) {
+    let v = value
+    let rev: [u8; 8] = [0u8, 0, 0, 0, 0, 0, 0, 0]
+    let n: u64 = 0
+    loop {
+        let b = (v & 127u64).to_u8()
+        rev[n] = b
+        n += 1
+        v >>= 7
+        if v == 0 || n >= 8 { break }
+    }
+    let k = n
+    while k > 0 {
+        k -= 1
+        let b = rev[k]
+        if k == 0 { out.push_byte(b) } else { out.push_byte((b.to_u32() | 128u32).to_u8()) }
+    }
+}
+
+fn md_merge_pts(pts0: Vec<Tempo>) -> Vec<Tempo> {
+    // already ordered by the parser, but keep it safe
+    let pts = pts0.clone()
+    let i: u64 = 1
+    while i < pts.len() {
+        let x = pts[i]
+        let j = i
+        while j > 0 && pts[j - 1].at > x.at {
+            pts[j] = pts[j - 1]
+            j -= 1
+        }
+        pts[j] = x
+        i += 1
+    }
+    pts
+}
+
+fn md_sec_to_tick(pts: Vec<Tempo>, sec: f64) -> f64 {
+    let tick: f64 = 0.0
+    let last: f64 = 0.0
+    let bpm: f64 = 120.0
+    for t in pts {
+        if t.at <= 0.0 {
+            bpm = t.bpm
+            last = 0.0
+        } else if t.at <= sec {
+            tick += (t.at - last) * bpm / 60.0 * MD_DIV.to_f64()
+            last = t.at
+            bpm = t.bpm
+        }
+    }
+    tick + (sec - last) * bpm / 60.0 * MD_DIV.to_f64()
+}
+
+fn md_channel(parts: Vec<Part>, ix: u64) -> u8 {
+    let next: u64 = 0
+    let k: u64 = 0
+    while k <= ix {
+        if parts[k].percussion {
+            if k == ix { return 9u8 }
+        } else {
+            if next == 9u64 { next += 1 }
+            if k == ix { return next.to_u8() }
+            next += 1
+        }
+        k += 1
+    }
+    0u8
+}
+
+@derive(Copy)
+struct MdMetaEv {
+    tick: u64
+    prio: u32
+    src: u32
+    idx: u64
+}
+
+fn md_meta_less(a: MdMetaEv, b: MdMetaEv) -> bool {
+    if a.tick != b.tick { a.tick < b.tick } else { a.prio < b.prio }
+}
+
+@derive(Copy)
+struct MdNoteEv {
+    tick: u64
+    prio: u32
+    midi: u8
+    vel: u8
+}
+
+fn md_ne_less(a: MdNoteEv, b: MdNoteEv) -> bool {
+    if a.tick != b.tick { a.tick < b.tick }
+    else if a.prio != b.prio { a.prio < b.prio }
+    else { a.midi < b.midi }
+}
+
+fn md_write_meta_text(mut out: std.bytes.Bytes, kind: u8, text: str) {
+    out.push_byte(255u8)
+    out.push_byte(kind)
+    md_push_vlq(mut out, text.len())
+    out.push_str(text)
+}
+
+fn md_write_track(mut out: std.bytes.Bytes, body: Vec<u8>) {
+    out.push_str("MTrk")
+    md_push_u32_be(mut out, body.len())
+    out.push_bytes(body.view_of())
+}
+
+pub fn to_midi(song: Song) -> Vec<u8> {
+    let pts = md_merge_pts(song.tempo)
+    let out = std.bytes.Bytes.new()
+    out.push_str("MThd")
+    md_push_u32_be(mut out, 6)
+    md_push_u16_be(mut out, 1)
+    md_push_u16_be(mut out, (1 + song.parts.len()).to_u32())
+    md_push_u16_be(mut out, MD_DIV.to_u32())
+
+    // Conductor track: tempo, metre, markers and chord symbols.
+    let evs: Vec<MdMetaEv> = []
+    for i in 0..song.tempo.len() {
+        let t = song.tempo[i]
+        evs.push(MdMetaEv { tick: (md_sec_to_tick(pts, t.at) + 0.5).to_u64(), prio: 0, src: 0, idx: i })
+    }
+    for i in 0..song.metres.len() {
+        let m = song.metres[i]
+        evs.push(MdMetaEv { tick: (md_sec_to_tick(pts, m.at) + 0.5).to_u64(), prio: 1, src: 1, idx: i })
+    }
+    for i in 0..song.marks.len() {
+        let m = song.marks[i]
+        evs.push(MdMetaEv { tick: (md_sec_to_tick(pts, m.at) + 0.5).to_u64(), prio: 2, src: 2, idx: i })
+    }
+    for i in 0..song.chords.len() {
+        let c = song.chords[i]
+        evs.push(MdMetaEv { tick: (md_sec_to_tick(pts, c.at) + 0.5).to_u64(), prio: 3, src: 3, idx: i })
+    }
+    let ei: u64 = 1
+    while ei < evs.len() {
+        let x = evs[ei]
+        let j = ei
+        while j > 0 && md_meta_less(x, evs[j - 1]) {
+            evs[j] = evs[j - 1]
+            j -= 1
+        }
+        evs[j] = x
+        ei += 1
+    }
+    let cond = std.bytes.Bytes.new()
+    let last_tick: u64 = 0
+    for e in evs {
+        md_push_vlq(mut cond, e.tick - last_tick)
+        if e.src == 0 {
+            let t = song.tempo[e.idx]
+            let us = (60000000.0 / t.bpm).round().to_u64()
+            cond.push_byte(255u8)
+            cond.push_byte(81u8)
+            cond.push_byte(3u8)
+            cond.push_byte(((us >> 16) & 255u64).to_u8())
+            cond.push_byte(((us >> 8) & 255u64).to_u8())
+            cond.push_byte((us & 255u64).to_u8())
+        } else if e.src == 1 {
+            let m = song.metres[e.idx]
+            let den_pow: u8 = 0
+            let unit = m.unit
+            while unit > 1 && den_pow < 7 {
+                den_pow += 1
+                unit >>= 1
+            }
+            cond.push_byte(255u8)
+            cond.push_byte(88u8)
+            cond.push_byte(4u8)
+            cond.push_byte(m.beats.to_u8())
+            cond.push_byte(den_pow)
+            cond.push_byte(24u8)
+            cond.push_byte(8u8)
+        } else if e.src == 2 {
+            let m = song.marks[e.idx]
+            md_write_meta_text(mut cond, 6u8, m.name)
+        } else {
+            let c = song.chords[e.idx]
+            md_write_meta_text(mut cond, 1u8, c.name)
+        }
+        last_tick = e.tick
+    }
+    md_push_vlq(mut cond, 0)
+    cond.push_byte(255u8)
+    cond.push_byte(47u8)
+    cond.push_byte(0u8)
+    md_write_track(mut out, cond.into_vec())
+
+    for pi in 0..song.parts.len() {
+        let part = song.parts[pi]
+        let ch = md_channel(song.parts, pi)
+        let body = std.bytes.Bytes.new()
+        body.push_byte(0u8)
+        md_write_meta_text(mut body, 3u8, part.name)
+        body.push_byte(0u8)
+        body.push_byte(192u8 | ch)
+        body.push_byte((part.program & 127u32).to_u8())
+        body.push_byte(0u8)
+        body.push_byte(176u8 | ch)
+        body.push_byte(7u8)
+        let vol = (part.volume.to_f64() / 100.0 * 127.0).round()
+        body.push_byte((if vol < 0.0 { 0.0f64 } else if vol > 127.0 { 127.0f64 } else { vol }).to_u8())
+        body.push_byte(0u8)
+        body.push_byte(176u8 | ch)
+        body.push_byte(10u8)
+        let pan = (part.pan.to_f64() / 100.0 * 127.0).round()
+        body.push_byte((if pan < 0.0 { 0.0f64 } else if pan > 127.0 { 127.0f64 } else { pan }).to_u8())
+
+        let nevs: Vec<MdNoteEv> = []
+        for n in song.notes {
+            if n.part.to_u64() != pi { continue }
+            let on = (md_sec_to_tick(pts, n.at) + 0.5).to_u64()
+            let off = (md_sec_to_tick(pts, n.at + n.length) + 0.5).to_u64()
+            let v = (n.volume.to_f64() / 100.0 * 127.0).round()
+            let vel = (if v < 1.0 { 1.0 } else if v > 127.0 { 127.0 } else { v }).to_u8()
+            let midi = if n.midi < 0 { 0 } else if n.midi > 127 { 127 } else { n.midi }.to_u8()
+            nevs.push(MdNoteEv { tick: on, prio: 1, midi, vel })
+            nevs.push(MdNoteEv { tick: if off > on { off } else { on + 1 }, prio: 0, midi, vel: 0 })
+        }
+        let ni: u64 = 1
+        while ni < nevs.len() {
+            let x = nevs[ni]
+            let j = ni
+            while j > 0 && md_ne_less(x, nevs[j - 1]) {
+                nevs[j] = nevs[j - 1]
+                j -= 1
+            }
+            nevs[j] = x
+            ni += 1
+        }
+        let cur: u64 = 0
+        for e in nevs {
+            md_push_vlq(mut body, e.tick - cur)
+            if e.prio == 1 {
+                body.push_byte(144u8 | ch)
+                body.push_byte(e.midi)
+                body.push_byte(e.vel)
+            } else {
+                body.push_byte(128u8 | ch)
+                body.push_byte(e.midi)
+                body.push_byte(0u8)
+            }
+            cur = e.tick
+        }
+        md_push_vlq(mut body, 0)
+        body.push_byte(255u8)
+        body.push_byte(47u8)
+        body.push_byte(0u8)
+        md_write_track(mut out, body.into_vec())
+    }
+    out.into_vec()
+}
+
+// ---- reading ----
+
+struct MdReader {
+    data: Vec<u8>
+    pos: u64
+    end: u64
+}
+
+fn md_need(r: MdReader, n: u64) -> () fails { Trouble } {
+    if r.pos + n > r.end { md_trouble(r.pos, "unexpected end of MIDI data")? }
+}
+
+fn md_byte(mut r: MdReader) -> u8 fails { Trouble } {
+    if r.pos >= r.end { md_trouble(r.pos, "unexpected end of MIDI data")? }
+    let b = r.data[r.pos]
+    r.pos += 1
+    b
+}
+
+fn md_vlq(mut r: MdReader) -> u64 fails { Trouble } {
+    let v: u64 = 0
+    let k: u64 = 0
+    while k < 4 {
+        let b = md_byte(mut r)?
+        v = (v << 7) | (b & 127u8).to_u64()
+        if (b & 128u8) == 0 { return v }
+        k += 1
+    }
+    md_trouble(r.pos, "MIDI length is too long")?
+    0u64
+}
+
+@derive(Copy)
+struct MdTempoEv { tick: u64, us: u32 }
+
+@derive(Copy)
+struct MdMetreEv { tick: u64, beats: u32, unit: u32, order: u64 }
+
+struct MdMarkEv { tick: u64, order: u64, name: str }
+
+struct MdTextEv { tick: u64, order: u64, text: str }
+
+@derive(Copy)
+struct MdRawNote {
+    channel: u8
+    start: u64
+    end: u64
+    midi: i32
+    vel: u8
+}
+
+struct MdTrack {
+    name: str
+    notes: Vec<MdRawNote>
+    progs: [i32; 16]
+    vols: [i32; 16]
+    pans: [i32; 16]
+    active_order: u64
+}
+
+@derive(Copy)
+struct MdActive {
+    start: u64
+    vel: u8
+}
+
+fn md_ordered_tempi(evs0: Vec<MdTempoEv>) -> Vec<MdTempoEv> {
+    let evs = evs0.clone()
+    let i: u64 = 1
+    while i < evs.len() {
+        let x = evs[i]
+        let j = i
+        while j > 0 && evs[j - 1].tick > x.tick {
+            evs[j] = evs[j - 1]
+            j -= 1
+        }
+        evs[j] = x
+        i += 1
+    }
+    let out: Vec<MdTempoEv> = []
+    for e in evs {
+        if out.len() > 0 && out[out.len() - 1].tick == e.tick {
+            out[out.len() - 1] = e
+        } else {
+            out.push(e)
+        }
+    }
+    out
+}
+
+fn md_tick_to_sec(tempi: Vec<MdTempoEv>, div: u64, tick: u64) -> f64 {
+    let sec: f64 = 0.0
+    let last_tick: u64 = 0
+    let us: u32 = 500000
+    for e in tempi {
+        if e.tick >= tick { break }
+        if e.tick > last_tick {
+            sec += (e.tick - last_tick).to_f64() * us.to_f64() / 1000000.0 / div.to_f64()
+            last_tick = e.tick
+        }
+        us = e.us
+    }
+    sec + (tick - last_tick).to_f64() * us.to_f64() / 1000000.0 / div.to_f64()
+}
+
+fn md_parse_track(data: Vec<u8>, start: u64, end: u64,
+    mut tempo_evs: Vec<MdTempoEv>, mut metre_evs: Vec<MdMetreEv>,
+    mut mark_evs: Vec<MdMarkEv>, mut text_evs: Vec<MdTextEv>,
+    order_base: u64) -> (MdTrack, Vec<MdTempoEv>, Vec<MdMetreEv>, Vec<MdMarkEv>, Vec<MdTextEv>, u64) fails { Trouble } {
+    let r = MdReader { data: data.clone(), pos: start, end }
+    let track = MdTrack {
+        name: ""
+        notes: []
+        progs: [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+        vols: [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+        pans: [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+        active_order: 0
+    }
+    let active: Map<u64, MdActive> = Map.new<u64, MdActive>()
+    let tick: u64 = 0
+    let running: u8 = 0
+    let order = order_base
+    let ended = false
+    while r.pos < end && !ended {
+        let delta = md_vlq(mut r)?
+        tick = tick + delta
+        if r.pos >= end { md_trouble(r.pos, "a MIDI event has no status")? }
+        let first = data[r.pos]
+        let status = first
+        if first >= 128u8 {
+            r.pos += 1
+            running = if first < 240u8 { first } else { 0u8 }
+        } else {
+            if running == 0u8 { md_trouble(r.pos, "a MIDI data byte has no status")? }
+            status = running
+        }
+        if status == 255u8 {
+            // meta event
+            let kind = md_byte(mut r)?
+            let len = md_vlq(mut r)?
+            if r.pos + len > end { md_trouble(r.pos, "a MIDI meta event runs past its track")? }
+            let ds = r.pos
+            if kind == 47u8 {
+                ended = true
+            } else if kind == 81u8 && len == 3 {
+                let us = (data[ds].to_u32() << 16) | (data[ds + 1].to_u32() << 8) | data[ds + 2].to_u32()
+                tempo_evs.push(MdTempoEv { tick, us })
+            } else if kind == 88u8 && len >= 4 {
+                let top = data[ds].to_u32()
+                let pow = data[ds + 1].to_u32()
+                let unit = if pow > 7 { 1u32 } else { (1u32 << pow) }
+                metre_evs.push(MdMetreEv { tick, beats: top, unit, order })
+            } else if kind == 3u8 {
+                let bytes = data[ds..ds + len].to_vec()
+                let s = try { std.text.from_utf8(bytes)? } catch { std.Malformed { .. } => "" }
+                if !s.is_empty() && track.name.is_empty() { track.name = s }
+            } else if kind == 6u8 {
+                let bytes = data[ds..ds + len].to_vec()
+                let s = try { std.text.from_utf8(bytes)? } catch { std.Malformed { .. } => "" }
+                if !s.is_empty() { mark_evs.push(MdMarkEv { tick, order, name: s }) }
+            } else if kind == 1u8 {
+                let bytes = data[ds..ds + len].to_vec()
+                let s = try { std.text.from_utf8(bytes)? } catch { std.Malformed { .. } => "" }
+                if !s.is_empty() { text_evs.push(MdTextEv { tick, order, text: s }) }
+            }
+            r.pos = ds + len
+            order += 1
+        } else if status == 240u8 || status == 247u8 {
+            let len = md_vlq(mut r)?
+            if r.pos + len > end { md_trouble(r.pos, "a MIDI sysex runs past its track")? }
+            r.pos += len
+            order += 1
+        } else if status >= 128u8 && status < 224u8 || status >= 224u8 && status <= 239u8 {
+            let hi = status >> 4
+            let ch = (status & 15u8)
+            let n1 = md_byte(mut r)?
+            let has2 = hi != 12u8 && hi != 13u8
+            let n2 = if has2 { md_byte(mut r)? } else { 0u8 }
+            if hi == 12u8 {
+                // program change
+                track.progs[ch.to_u64()] = n1.to_i32()
+            } else if hi == 11u8 {
+                // control change
+                if n1 == 7u8 { track.vols[ch.to_u64()] = n2.to_i32() }
+                if n1 == 10u8 { track.pans[ch.to_u64()] = n2.to_i32() }
+            } else if hi == 9u8 {
+                if n2 == 0u8 {
+                    md_close_note(mut track, mut active, ch, n1, tick)
+                } else {
+                    md_close_note(mut track, mut active, ch, n1, tick)
+                    active.insert((ch.to_u64() << 8) | n1.to_u64(), MdActive { start: tick, vel: n2 })
+                }
+            } else if hi == 8u8 {
+                md_close_note(mut track, mut active, ch, n1, tick)
+            }
+            order += 1
+        } else {
+            md_trouble(r.pos, "unknown MIDI status")?
+        }
+    }
+    // Close notes left sounding at the end of the track.
+    let keys = active.keys_view()
+    for key in keys {
+        if active.get_view(key) is .Some(a) {
+            track.notes.push(MdRawNote { channel: ((key >> 8) & 15u64).to_u8(), start: a.start, end: tick, midi: (key & 255u64).to_i32(), vel: a.vel })
+        }
+    }
+    (track, tempo_evs.clone(), metre_evs.clone(), mark_evs.clone(), text_evs.clone(), order)
+}
+
+fn md_close_note(mut track: MdTrack, mut active: Map<u64, MdActive>, ch: u8, midi: u8, tick: u64) {
+    let key = (ch.to_u64() << 8) | midi.to_u64()
+    if active.remove(key) is .Some(a) {
+        track.notes.push(MdRawNote { channel: ch, start: a.start, end: tick, midi: midi.to_i32(), vel: a.vel })
+    }
+}
+
+pub fn from_midi(bytes: [u8]) -> Song fails { Trouble } {
+    let data = bytes.to_vec()
+    if data.len() < 14 { md_trouble(0, "not a MIDI file")? }
+    if data[0] != 77u8 || data[1] != 84u8 || data[2] != 104u8 || data[3] != 100u8 { md_trouble(0, "not a MIDI file")? }
+    let hlen = (data[4].to_u64() << 24) | (data[5].to_u64() << 16) | (data[6].to_u64() << 8) | data[7].to_u64()
+    if hlen < 6 || 8 + hlen > data.len() { md_trouble(4, "broken MIDI header")? }
+    let format = (data[8].to_u32() << 8) | data[9].to_u32()
+    if format > 1u32 { md_trouble(8, "only MIDI formats 0 and 1 are read")? }
+    let ntracks = (data[10].to_u64() << 8) | data[11].to_u64()
+    let div = (data[12].to_u64() << 8) | data[13].to_u64()
+    if div == 0 || div >= 32768u64 { md_trouble(12, "bad MIDI division")? }
+    let tempo_evs: Vec<MdTempoEv> = []
+    let metre_evs: Vec<MdMetreEv> = []
+    let mark_evs: Vec<MdMarkEv> = []
+    let text_evs: Vec<MdTextEv> = []
+    let tracks: Vec<MdTrack> = []
+    let pos: u64 = 8 + hlen
+    let order: u64 = 0
+    let t: u64 = 0
+    while t < ntracks {
+        if pos + 8 > data.len() { md_trouble(pos, "a MIDI track is missing")? }
+        if data[pos] != 77u8 || data[pos + 1] != 84u8 || data[pos + 2] != 114u8 || data[pos + 3] != 107u8 { md_trouble(pos, "expected an MTrk chunk")? }
+        let len = (data[pos + 4].to_u64() << 24) | (data[pos + 5].to_u64() << 16) | (data[pos + 6].to_u64() << 8) | data[pos + 7].to_u64()
+        let start = pos + 8
+        let end = start + len
+        if end > data.len() { md_trouble(pos, "a MIDI track runs past the file")? }
+        let res = md_parse_track(data.clone(), start, end, mut tempo_evs, mut metre_evs, mut mark_evs, mut text_evs, order)?
+        let (track, te, me, ke, xe, next_order) = res
+        tracks.push(track)
+        tempo_evs = te
+        metre_evs = me
+        mark_evs = ke
+        text_evs = xe
+        order = next_order
+        pos = end
+        t += 1
+    }
+
+    let tempi = md_ordered_tempi(tempo_evs)
+    let tempo_out: Vec<Tempo> = []
+    if tempi.is_empty() || tempi[0].tick > 0 {
+        tempo_out.push(Tempo { at: 0.0, bpm: 120.0 })
+    }
+    for e in tempi {
+        let at = md_tick_to_sec(tempi, div, e.tick)
+        let bpm = if e.us == 0 { 120.0 } else { 60000000.0 / e.us.to_f64() }
+        tempo_out.push(Tempo { at, bpm })
+    }
+
+    let metres_out: Vec<Metre> = []
+    for i in 0..metre_evs.len() {
+        let m = metre_evs[i]
+        metres_out.push(Metre { at: md_tick_to_sec(tempi, div, m.tick), beats: m.beats, unit: m.unit })
+    }
+    let marks_out: Vec<Mark> = []
+    for i in 0..mark_evs.len() {
+        let m = mark_evs[i].clone()
+        marks_out.push(Mark { name: m.name, at: md_tick_to_sec(tempi, div, m.tick), part: 0 })
+    }
+    let chords_out: Vec<Symbol> = []
+    for e in text_evs {
+        let at = md_tick_to_sec(tempi, div, e.tick)
+        chords_out.push(Symbol { at, length: 0.0, name: e.text.clone() })
+    }
+
+    let parts_out: Vec<Part> = []
+    let notes_out: Vec<Note> = []
+    for tr in tracks {
+        // channels used in this track
+        let channels: Vec<u8> = []
+        for n in tr.notes {
+            if !channels.contains(n.channel) { channels.push(n.channel) }
+        }
+        for c in 0u64..16 {
+            if tr.progs[c] >= 0 || tr.vols[c] >= 0 || tr.pans[c] >= 0 || channels.contains(c.to_u8()) {
+                if !channels.contains(c.to_u8()) { channels.push(c.to_u8()) }
+            }
+        }
+        channels.sort()
+        if channels.is_empty() && tr.name.is_empty() { continue }
+        if channels.is_empty() { continue }
+        for ch in channels {
+            let ci = ch.to_u64()
+            let volv = if tr.vols[ci] >= 0 { tr.vols[ci].to_f64() * 100.0 / 127.0 } else { 100.0 }
+            let canv = if tr.pans[ci] >= 0 { tr.pans[ci].to_f64() * 100.0 / 127.0 } else { 50.0 }
+            let prog = if tr.progs[ci] >= 0 { tr.progs[ci].to_u32() } else { 0u32 }
+            let name = if channels.len() == 1 && !tr.name.is_empty() { tr.name.clone() } else if !tr.name.is_empty() { "${tr.name} ch ${ci + 1}" } else { "channel ${ci + 1}" }
+            let part_ix = parts_out.len().to_u32()
+            parts_out.push(Part { name, instrument: "midi", program: prog, percussion: ci == 9u64, volume: volv.to_f32(), pan: canv.to_f32() })
+            for rn in tr.notes {
+                if rn.channel.to_u64() != ci { continue }
+                let at = md_tick_to_sec(tempi, div, rn.start)
+                let end = md_tick_to_sec(tempi, div, rn.end)
+                let length = if end > at { end - at } else { 0.0 }
+                notes_out.push(Note {
+                    part: part_ix
+                    at
+                    length
+                    sounds: length
+                    midi: rn.midi
+                    volume: (rn.vel.to_f64() * 100.0 / 127.0).to_f32()
+                    pan: canv.to_f32()
+                    line: 1
+                })
+            }
+        }
+    }
+    sort_notes(mut notes_out)
+    Song {
+        parts: parts_out
+        notes: notes_out
+        tempo: tempo_out
+        metres: metres_out
+        marks: marks_out
+        chords: chords_out
+    }
+}

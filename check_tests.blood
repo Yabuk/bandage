@@ -1,0 +1,64 @@
+namespace bandage
+
+// The checks: wrong range, harmony, crowding, repetition and leaps.
+
+fn ck_parse(text: str) -> Song { parse(text) ?? Song { parts: [], notes: [], tempo: [], metres: [], marks: [], chords: [] } }
+
+fn ck_has(rs: Vec<Remark>, kind: RemarkKind, word: str) -> bool {
+    for r in rs { if r.kind == kind && r.message.contains(word) { return true } }
+    false
+}
+
+test "a note outside the instrument range is wrong" {
+    let s = ck_parse("midi-celesta \"t\":\no3 c4")
+    let rs = check(s)
+    assert ck_has(rs, .Wrong, "outside")
+    assert rs[0].line == 2 && rs[0].bar == 1
+    let good = ck_parse("#! metre 4/4\nmidi-celesta \"t\":\n%theme\no4 c4")
+    assert !ck_has(check(good), .Wrong, "outside")
+    let low = ck_parse("midi-contrabass \"b\":\no5 c4")
+    assert ck_has(check(low), .Wrong, "outside")
+}
+
+test "a strong or long note outside the chord is an ask; a passing note is not" {
+    let text = "#! metre 4/4\n#! chords theme: C\nmidi-celesta \"t\":\n%theme\nd2"
+    assert ck_has(check(ck_parse(text)), .Ask, "outside chord")
+    let passing = "#! metre 1/4\n#! chords theme: C\nmidi-celesta \"t\":\n%theme\nc8 d8 e8"
+    let rs = check(ck_parse(passing))
+    assert !ck_has(rs, .Ask, "outside chord")
+}
+
+test "percussion notes are not judged by pitch" {
+    let s = ck_parse("#! metre 4/4\n#! chords theme: F\nmidi-percussion \"p\":\n%theme\no-1 c4")
+    assert check(s).is_empty()
+}
+
+test "two parts a semitone apart for more than half a beat is an ask" {
+    let s = ck_parse("midi-celesta \"a\":\nc2\nmidi-celesta \"b\":\nc+2")
+    assert ck_has(check(s), .Ask, "semitone")
+    let short = ck_parse("midi-celesta \"a\":\nc8\nmidi-celesta \"b\":\nc+8")
+    assert !ck_has(check(short), .Ask, "semitone")
+}
+
+test "three low notes within a third for more than half a beat is an ask" {
+    let s = ck_parse("midi-contrabass \"a\":\no2 e4\nmidi-contrabass \"b\":\no2 f4\nmidi-contrabass \"c\":\no2 f+4")
+    assert ck_has(check(s), .Ask, "within a third")
+}
+
+test "the same bar four times in a row in the leading part is a note" {
+    let s = ck_parse("#! metre 4/4\nmidi-celesta \"t\":\nc4 d4 e4 f4 | c4 d4 e4 f4 | c4 d4 e4 f4 | c4 d4 e4 f4 |")
+    let rs = check(s)
+    assert ck_has(rs, .Note, "fourth time")
+    let three = ck_parse("#! metre 4/4\nmidi-celesta \"t\":\nc4 d4 e4 f4 | c4 d4 e4 f4 | c4 d4 e4 f4 |")
+    assert !ck_has(check(three), .Note, "fourth time")
+}
+
+test "a leap over an octave is a note" {
+    let s = ck_parse("midi-celesta \"t\":\no4 c4\nmidi-celesta \"t2\":\no6 c4")
+    // one part leaping two octaves
+    let one = ck_parse("midi-celesta \"t\":\no4 c4 o6 c4")
+    assert ck_has(check(one), .Note, "leap")
+    let small = ck_parse("midi-celesta \"t\":\no4 c4 g4")
+    assert !ck_has(check(small), .Note, "leap")
+    let _ = s
+}

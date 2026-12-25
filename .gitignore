@@ -1,0 +1,5 @@
+.blood/
+*.wav
+*.mid
+*.sf2
+web/*.wasm

@@ -1,0 +1,420 @@
+namespace bandage
+
+/// Written music in a strict Alda subset: checks, notes, MIDI, roll, sound and listening.
+@derive(cli.Command)
+pub enum Cmd {
+    /// Remarks about a tune: harmony, ranges, crowding, repetition
+    Check {
+        @cli.Command(positional: true, help: "Alda file or MIDI file")
+        file: str,
+    }
+    /// Print the notes as a table: bar, part, notes, chord
+    Notes {
+        @cli.Command(positional: true, help: "Alda file or MIDI file")
+        file: str,
+    }
+    /// Write a Standard MIDI file
+    Midi {
+        @cli.Command(positional: true, help: "Alda file")
+        file: str,
+        @cli.Command(positional: true, help: "Where to save the MIDI")
+        out: Option<str>,
+    }
+    /// Render a tune as a stereo WAV
+    Wav {
+        @cli.Command(positional: true, help: "Alda file")
+        file: str,
+        @cli.Command(positional: true, help: "Where to save the WAV")
+        out: Option<str>,
+        @cli.Command(help: "Mix JSON file (defaults to NAME.mix.json beside FILE)")
+        mix: Option<str>,
+        @cli.Command(help: "Play only this part")
+        solo: Option<str>,
+        @cli.Command(help: "Start at this marker")
+        from: Option<str>,
+        @cli.Command(help: "Stop at this marker")
+        to: Option<str>,
+    }
+    /// Measure a rendered WAV against its tune
+    Listen {
+        @cli.Command(positional: true, help: "Alda file")
+        file: str,
+        @cli.Command(positional: true, help: "WAV to measure; render next to it if left out")
+        wav: Option<str>,
+        @cli.Command(help: "Mix JSON file when rendering on the fly")
+        mix: Option<str>,
+    }
+    /// List the presets of a SoundFont
+    Presets {
+        @cli.Command(positional: true, help: "SoundFont 2 file")
+        file: str,
+    }
+    /// Write a piano roll as SVG
+    Roll {
+        @cli.Command(positional: true, help: "Alda file")
+        file: str,
+        @cli.Command(positional: true, help: "Where to save the SVG")
+        out: Option<str>,
+    }
+    /// Render again after every save, keeping the last good WAV
+    Watch {
+        @cli.Command(positional: true, help: "Alda file")
+        file: str,
+        @cli.Command(positional: true, help: "WAV to keep updating")
+        out: Option<str>,
+    }
+}
+
+fn mn_with_ext(file: str, ext: str) -> str {
+    let slash: u64 = 0
+    let dot: u64 = 0
+    let i: u64 = 0
+    while i < file.len() {
+        let b = file.byte(i)
+        if b == 47u8 || b == 92u8 { slash = i + 1; dot = 0 }
+        else if b == 46u8 { dot = i }
+        i += 1
+    }
+    if dot > slash { "${file[0..dot]}$ext" } else { "${file}$ext" }
+}
+
+fn mn_say(text: str) -> () needs { std.sys.Stdio } {
+    try { std.sys.Stdio.write_out(std.bytes.of_str(text))? } catch { std.sys.IoError { .. } => () }
+}
+
+fn mn_write(path: str, bytes: [u8]) -> () needs { std.sys.Fs } fails { std.sys.IoError } {
+    let folder = try { std.path.parent(path)? } catch { _ => "" }
+    if !folder.is_empty() { std.sys.Fs.make_dir_all(folder)? }
+    std.sys.Fs.write_atomic(path, bytes)?
+}
+
+fn mn_read_song(file: str, bytes0: [u8]) -> Song fails { Trouble, std.sys.IoError, std.Malformed } {
+    if file.ends_with(".mid") || file.ends_with(".midi") || file.ends_with(".MID") {
+        from_midi(bytes0)?
+    } else {
+        let text = std.text.from_utf8(bytes0.to_vec())?
+        parse(text)?
+    }
+}
+
+fn mn_read_file(file: str) -> Vec<u8> needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.read(file)?
+}
+
+fn mn_notes_table(song: Song) -> str {
+    let out = "bar\tpart\tnotes\tchord\n"
+    for pi in 0..song.parts.len() {
+        let p = song.parts[pi]
+        let names: Vec<str> = []
+        let cur_bar: u32 = 0
+        let cur_start: f64 = -1.0
+        let chord = ""
+        for n in song.notes {
+            if n.part.to_u64() != pi { continue }
+            let (bar, start, _top, _unit) = ck_bar_info(song, pi.to_u32(), n.at)
+            if cur_bar != 0 && (bar != cur_bar || (start - cur_start).abs() > 1.0e-6) {
+                out.push("${cur_bar}\t${p.name}\t${std.text.join(names, " ")}\t$chord\n")
+                names.clear()
+                chord = ""
+            }
+            cur_bar = bar
+            cur_start = start
+            names.push(note_name(n.midi))
+            for c in song.chords {
+                if c.at <= n.at + 1.0e-6 && (c.length <= 0.0 || n.at < c.at + c.length - 1.0e-6) { chord = c.name.clone() }
+            }
+        }
+        if cur_bar != 0 {
+            out.push("${cur_bar}\t${p.name}\t${std.text.join(names, " ")}\t$chord\n")
+        }
+    }
+    out
+}
+
+fn mn_run_check(file: str) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { Trouble, std.sys.IoError, std.Malformed } {
+    let bytes = mn_read_file(file)?
+    let song = mn_read_song(file, bytes)?
+    let remarks = check(song)
+    let bad = false
+    for r in remarks {
+        if r.kind is .Wrong { bad = true }
+        mn_say("line ${r.line} bar ${r.bar}: ${remark_kind_name(r.kind)}: ${r.message}\n")
+    }
+    if bad { 1 } else { 0 }
+}
+
+fn mn_run_notes(file: str) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { Trouble, std.sys.IoError, std.Malformed } {
+    let bytes = mn_read_file(file)?
+    let song = mn_read_song(file, bytes)?
+    mn_say(mn_notes_table(song))
+    0
+}
+
+fn mn_run_midi(file: str, out0: Option<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { Trouble, std.sys.IoError, std.Malformed } {
+    let bytes = mn_read_file(file)?
+    let text = std.text.from_utf8(bytes)?
+    let song = parse(text)?
+    let out = match out0 { .Some(o) => o.clone(), .None => mn_with_ext(file, ".mid") }
+    mn_write(out.clone(), to_midi(song))?
+    mn_say("saved $out\n")
+    0
+}
+
+fn mn_run_presets(file: str) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { Trouble, std.sys.IoError, std.Malformed } {
+    let bytes = mn_read_file(file)?
+    let font = sf2_open(move bytes)?
+    let presets = sf2_presets(font)
+    mn_say("bank\tprogram\tname\n")
+    for p in presets {
+        mn_say("${p.bank}\t${p.program}\t${p.name}\n")
+    }
+    0
+}
+
+fn mn_run_roll(file: str, out0: Option<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { Trouble, std.sys.IoError, std.Malformed } {
+    let bytes = mn_read_file(file)?
+    let text = std.text.from_utf8(bytes)?
+    let song = parse(text)?
+    let out = match out0 { .Some(o) => o.clone(), .None => mn_with_ext(file, ".svg") }
+    mn_write(out.clone(), std.bytes.of_str(roll(song)))?
+    mn_say("saved $out\n")
+    0
+}
+
+fn mn_f2(x: f64) -> str {
+    let neg = x < 0.0
+    let v = (x.abs() * 100.0).round().to_i64()
+    let whole = v / 100
+    let frac = v % 100
+    let fs = if frac < 10 { "0$frac" } else { "$frac" }
+    if neg && v != 0 { "-$whole.$fs" } else { "$whole.$fs" }
+}
+
+fn mn_f1(x: f64) -> str {
+    let neg = x < 0.0
+    let v = (x.abs() * 10.0).round().to_i64()
+    let whole = v / 10
+    let frac = v % 10
+    if neg && v != 0 { "-$whole.$frac" } else { "$whole.$frac" }
+}
+
+fn mn_load_song_mix(file: str, mix_opt: Option<str>) -> (Song, Mix) needs { std.sys.Fs, std.sys.Stdio } fails { Trouble, std.sys.IoError, std.Malformed } {
+    let bytes = mn_read_file(file)?
+    let text = std.text.from_utf8(bytes)?
+    let song = parse(text)?
+    let mpath = match mix_opt {
+        .Some(p) => p.clone(),
+        .None => mn_with_ext(file, ".mix.json"),
+    }
+    let has_mix = if mix_opt.is_some() { true } else { std.sys.Fs.exists(mpath)? }
+    let mix = if has_mix {
+        let mtext = std.sys.Fs.read_text(mpath)?
+        let pm = parse_mix(song, mtext)?
+        let dir = try { std.path.parent(mpath)? } catch { _ => "" }
+        // If a referenced SoundFont is absent on disk, fall back to built-in voices with a note.
+        let missing = ""
+        for i in 0..pm.parts.len() {
+            if sf2_voice_ref(pm.parts[i].voice) is .Some(r) {
+                let full = if r.path.starts_with("/") { r.path.clone() } else if dir.is_empty() { r.path.clone() } else { std.path.join(dir, r.path) }
+                if !std.sys.Fs.exists(full)? {
+                    if missing.is_empty() { missing = r.path.clone() }
+                    let pi = part_index(song.parts, pm.parts[i].name) ?? 0u32
+                    pm.parts[i].voice = mx_default_voice(song.parts[pi.to_u64()])
+                }
+            }
+        }
+        if !missing.is_empty() {
+            mn_say("note: $missing not found; using built-in voices\n")
+        }
+        sf2_load_mix(mut pm, dir)?
+        pm
+    } else {
+        Mix.default()
+    }
+    (song, mix)
+}
+
+fn mn_solo_song(move song: Song, solo: Option<str>) -> Song fails { Trouble } {
+    if solo is .None { return song }
+    let want = match solo { .Some(s) => s.clone(), .None => "" }
+    let ix = match part_index(song.parts, want) {
+        .Some(v) => v,
+        .None => fail trouble(1, 1, "unknown part \"$want\""),
+    }
+    let notes: Vec<Note> = []
+    for n in song.notes {
+        if n.part == ix { notes.push(n) }
+    }
+    Song {
+        parts: song.parts
+        notes
+        tempo: song.tempo
+        metres: song.metres
+        marks: song.marks
+        chords: song.chords
+    }
+}
+
+fn mn_slice_buffer(buf: audio.Buffer, from_t: f64, to_t: f64) -> audio.Buffer {
+    let sr = if buf.sample_rate == 0u32 { 48000u32 } else { buf.sample_rate }
+    let frames = buf.samples.len() / 2
+    let mut_a = (from_t * sr.to_f64()).round().to_u64()
+    let mut_b = (to_t * sr.to_f64()).round().to_u64()
+    if mut_a > frames { mut_a = frames }
+    if mut_b > frames { mut_b = frames }
+    if mut_b < mut_a { mut_b = mut_a }
+    let samples: Vec<f32> = []
+    for i in mut_a * 2..mut_b * 2 { samples.push(buf.samples[i]) }
+    audio.Buffer { sample_rate: sr, samples }
+}
+
+fn mn_marker_time(song: Song, name: str, what: str) -> f64 fails { Trouble } {
+    match mark_at(song, name) {
+        .Some(t) => t,
+        .None => fail trouble(1, 1, "unknown $what marker \"$name\""),
+    }
+}
+
+fn mn_run_wav(file: str, out0: Option<str>, mix0: Option<str>, solo: Option<str>, from0: Option<str>, to0: Option<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { Trouble, std.sys.IoError, std.Malformed, audio.Error } {
+    let (song, mix) = mn_load_song_mix(file, mix0)?
+    let solo_song = mn_solo_song(move song, solo)?
+    let buf0 = render(solo_song, mix)?
+    let sr = if buf0.sample_rate == 0u32 { 48000u32 } else { buf0.sample_rate }
+    let total_s = buf0.samples.len().to_f64() / 2.0 / sr.to_f64()
+    let from_t = match from0 {
+        .Some(m) => mn_marker_time(solo_song, m, "from")?,
+        .None => 0.0,
+    }
+    let to_t = match to0 {
+        .Some(m) => mn_marker_time(solo_song, m, "to")?,
+        .None => total_s,
+    }
+    if to_t <= from_t { fail trouble(1, 1, "the window is empty") }
+    let buf = if from0.is_some() || to0.is_some() { mn_slice_buffer(buf0, from_t, to_t) } else { buf0 }
+    let bytes = audio.encode_wav_f32(buf)?
+    let out = match out0 { .Some(o) => o.clone(), .None => mn_with_ext(file, ".wav") }
+    mn_write(out.clone(), bytes)?
+    mn_say("saved $out: ${mn_f2(to_t - from_t)} s\n")
+    0
+}
+
+fn mn_run_listen(file: str, wav0: Option<str>, mix0: Option<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { Trouble, std.sys.IoError, std.Malformed, audio.Error } {
+    let (song, mix) = mn_load_song_mix(file, mix0)?
+    let buf = if wav0 is .Some(path) {
+        let data = mn_read_file(path.clone())?
+        audio.decode_wav(data)?
+    } else {
+        render(song, mix)?
+    }
+    let r = listen(song, buf)
+    mn_say("notes: ${r.notes} checked ${r.checked}, buried ${r.buried}\n")
+    let bp = ""
+    for (part, c) in r.buried_parts { bp.push("${part} ${c} ") }
+    if bp.is_empty() { mn_say("buried by part: none\n") } else { mn_say("buried by part: ${bp.trim()}\n") }
+    mn_say("loudness: ${mn_f2(r.lufs)} LUFS\n")
+    mn_say("true peak: ${mn_f2(r.peak_db.to_f64())} dBTP\n")
+    mn_say("clicks: ${r.clicks}\n")
+    if r.unexplained.is_empty() {
+        mn_say("unexplained silences over 1 s: none\n")
+    } else {
+        let us = ""
+        for (a, b) in r.unexplained { us.push("${mn_f2(a)}..${mn_f2(b)} s ") }
+        mn_say("unexplained silences over 1 s: ${r.unexplained.len()} (${us.trim()})\n")
+    }
+    mn_say("level of each part by bar:\n")
+    for l in r.levels {
+        mn_say("  ${l.part} bar ${l.bar} at ${mn_f2(l.at)} s: ${mn_f1(l.db)} dB\n")
+    }
+    if r.buried > 0 || r.clicks > 0 || !r.unexplained.is_empty() { 1 } else { 0 }
+}
+
+fn mn_watch_try(file: str, out: str) -> () needs { std.sys.Fs, std.sys.Stdio } {
+    try {
+        let (song, mix) = mn_load_song_mix(file, .None)?
+        let buf = render(song, mix)?
+        let bytes = audio.encode_wav_f32(buf)?
+        mn_write(out.clone(), bytes)?
+        mn_say("saved $out\n")
+    } catch {
+        Trouble { line, column, message } => mn_say("line ${line}:${column}: $message\n")
+        std.sys.IoError { .. } => mn_say("a file could not be read or written\n")
+        std.Malformed { .. } => mn_say("a file is not valid text\n")
+        audio.Error { .. } => mn_say("a WAV could not be encoded\n")
+    }
+}
+
+fn mn_basename(path: str) -> str {
+    let start: u64 = 0
+    let i: u64 = 0
+    while i < path.len() {
+        if path.byte(i) == 47u8 || path.byte(i) == 92u8 { start = i + 1 }
+        i += 1
+    }
+    path[start..path.len()].clone()
+}
+
+fn mn_run_watch(file: str, out0: Option<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Clock, std.os.Libc } fails { Trouble, std.sys.IoError, std.Malformed } {
+    let out = match out0 { .Some(o) => o.clone(), .None => mn_with_ext(file, ".wav") }
+    let target = mn_basename(file)
+    let mix_target = mn_basename(mn_with_ext(file, ".mix.json"))
+    mn_watch_try(file, out.clone())
+    let root = try { std.path.parent(file)? } catch { _ => "." }
+    let root_dir = if root.is_empty() { ".".clone() } else { root }
+    let cfg = watch.Config.new()
+    let w = watch.Watch.open(move cfg)?
+    defer watch.Watch.close(move w)
+    if watch.Watch.attach(mut w, root_dir) is .None {
+        fail trouble(1, 1, "cannot watch the folder of $file")
+    }
+    let events: Vec<watch.Event> = []
+    let going = true
+    while going {
+        events.clear()
+        let _ = watch.Watch.next_batch(mut w, mut events, 250u64)?
+        let hit = false
+        for e in events {
+            if e.path.ends_with(target) || e.path.ends_with(mix_target) { hit = true }
+        }
+        if hit { mn_watch_try(file, out.clone()) }
+    }
+    0
+}
+
+fn mn_run(c: Cmd) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Clock, std.os.Libc } fails { Trouble, std.sys.IoError, std.Malformed, audio.Error } {
+    match c {
+        Cmd.Check { file } => mn_run_check(file)?,
+        Cmd.Notes { file } => mn_run_notes(file)?,
+        Cmd.Midi { file, out } => mn_run_midi(file, out)?,
+        Cmd.Presets { file } => mn_run_presets(file)?,
+        Cmd.Roll { file, out } => mn_run_roll(file, out)?,
+        Cmd.Wav { file, out, mix, solo, from, to } => mn_run_wav(file, out, mix, solo, from, to)?,
+        Cmd.Listen { file, wav, mix } => mn_run_listen(file, wav, mix)?,
+        Cmd.Watch { file, out } => mn_run_watch(file, out)?,
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.os.Libc } {
+        try {
+            mn_run(cli.parse<Cmd>(std.os.args())?)?
+        } catch {
+            Trouble { line, column, message } => {
+                mn_say("line ${line}:${column}: $message\n")
+                3
+            }
+            std.sys.IoError { .. } => {
+                mn_say("a file could not be read or written\n")
+                3
+            }
+            std.Malformed { .. } => {
+                mn_say("a file is not valid text\n")
+                3
+            }
+            audio.Error { .. } => {
+                mn_say("a WAV could not be decoded or encoded\n")
+                3
+            }
+            u => cli.report(u),
+        }
+    }
+}

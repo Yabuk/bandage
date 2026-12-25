@@ -1,0 +1,152 @@
+namespace bandage
+
+// Five built-in synthesized voices. Each adds one note to a mono buffer; mixing and panning
+// live in mix.blood. The upright bass uses strong upper partials so it carries on small speakers.
+
+const VX_RATE: f64 = 48000.0
+const VX_TAU: f32 = 6.2831855
+
+@derive(Copy, Eq)
+pub enum VoiceId { Celesta, Harmonium, Accordion, Bass, Clicks }
+
+pub fn voice_id(name: str) -> Option<VoiceId> {
+    if name == "celesta" { .Some(.Celesta) }
+    else if name == "harmonium" { .Some(.Harmonium) }
+    else if name == "accordion" { .Some(.Accordion) }
+    else if name == "bass" { .Some(.Bass) }
+    else if name == "clicks" { .Some(.Clicks) }
+    else { .None }
+}
+
+fn vx_sample_at(seconds: f64) -> u64 { (seconds * VX_RATE).round().to_u64() }
+
+fn vx_pitch(midi: i32, cents: f32) -> f32 {
+    440.0 * 2.0f32.pow(((midi - 69).to_f32() + cents / 100.0) / 12.0)
+}
+
+@derive(Copy)
+pub struct VxNote {
+    /// Seconds from the start of the buffer.
+    at: f64
+    /// Seconds from the start of the whole tune, for deterministic percussion noise.
+    wall_at: f64
+    length: f64
+    midi: i32
+    cents: f32
+    gain: f32
+    ring: bool
+}
+
+fn vx_room_for(out: Vec<f32>, first: u64, seconds: f64) -> u64 {
+    if first >= out.len() { return 0 }
+    std.num.min(vx_sample_at(seconds), out.len() - first)
+}
+
+pub fn vx_play(mut out: Vec<f32>, note: VxNote, voice: VoiceId) {
+    match voice {
+        .Celesta => vx_celesta(mut out, note),
+        .Harmonium => vx_reeds(mut out, note, 4.0f32, 14u32, 0.09f32),
+        .Accordion => vx_reeds(mut out, note, 9.0f32, 16u32, 0.008f32),
+        .Bass => vx_bass(mut out, note),
+        .Clicks => vx_clicks(mut out, note),
+    }
+}
+
+/// A struck steel bar over a wooden box: fundamental, second and fourth partials, hammer tick,
+/// and a second bar a few cents off that beats against the first.
+fn vx_celesta(mut out: Vec<f32>, e: VxNote) {
+    let f = vx_pitch(e.midi, e.cents)
+    let slow = if e.ring { 1.7f32 } else { 0.85f32 * (880.0 / f).sqrt() }
+    let partials: [(f32, f32, f32); 6] = [
+        (1.0, 1.0, slow), (1.0034, 0.3, slow * 0.8), (2.0, 0.2, slow * 0.45),
+        (3.0, 0.08, slow * 0.3), (4.0, 0.16, slow * 0.22), (6.27, 0.07, 0.035),
+    ]
+    let held = e.length.to_f32()
+    let first = vx_sample_at(e.at)
+    let span = if e.ring { e.length } else { e.length + 0.6 }
+    let n = vx_room_for(out, first, span)
+    for i in 0..n {
+        let t = i.to_f32() / 48000.0
+        let v: f32 = 0.0
+        for (ratio, share, fall) in partials { v += (VX_TAU * f * ratio * t).sin() * share * (-t / fall).exp() }
+        let damp = if !e.ring && t > held { (-(t - held) / 0.09).exp() } else { 1.0 }
+        out[first + i] += v * e.gain * damp * (t / 0.002).min(1.0)
+    }
+}
+
+/// Free reeds: two ranks apart, a row of harmonics with a hump near 900 Hz. A reed held two
+/// seconds or more opens quietly and swells; shorter reeds breathe with the bar.
+fn vx_reeds(mut out: Vec<f32>, e: VxNote, spread: f32, harmonics: u32, attack: f32) {
+    let shares: Vec<f32> = []
+    let f = vx_pitch(e.midi, e.cents)
+    for k in 1u32..=harmonics {
+        let hz = f * k.to_f32()
+        let hump = (hz - 900.0) / 700.0
+        shares.push(if hz < 9000.0 { (0.35 + (-hump * hump).exp()) / k.to_f32().pow(1.15) } else { 0.0 })
+    }
+    let low = vx_pitch(e.midi, e.cents - spread / 2.0)
+    let high = vx_pitch(e.midi, e.cents + spread / 2.0)
+    let held = e.length.to_f32()
+    let release = 0.04f32
+    let first = vx_sample_at(e.at)
+    let swell = e.length >= 1.9
+    let n = vx_room_for(out, first, e.length + 0.04)
+    for i in 0..n {
+        let t = i.to_f32() / 48000.0
+        let v: f32 = 0.0
+        for hz in [low, high] {
+            let turn = VX_TAU * hz * t
+            let twice = 2.0 * turn.cos()
+            let before: f32 = 0.0
+            let now = turn.sin()
+            for k in 0..shares.len() {
+                v += now * shares[k]
+                let next = twice * now - before
+                before = now
+                now = next
+            }
+        }
+        let x = (t / held).min(1.0)
+        let breath = if swell { 0.18 + 0.82 * x * x } else { 0.75 + 0.25 * (x * 3.1415927).sin() }
+        let env = (t / attack).min(1.0) * (1.0 - ((t - held) / release).max(0.0).min(1.0))
+        out[first + i] += v * 0.5 * e.gain * env * breath
+    }
+}
+
+/// A plucked double bass, its overtones as loud as the fundamental so it carries on a small speaker.
+fn vx_bass(mut out: Vec<f32>, e: VxNote) {
+    let f = vx_pitch(e.midi, e.cents)
+    let shares: [f32; 8] = [0.65, 1.0, 0.75, 0.5, 0.32, 0.2, 0.12, 0.08]
+    let held = e.length.to_f32()
+    let first = vx_sample_at(e.at)
+    let n = vx_room_for(out, first, e.length + 0.15)
+    for i in 0..n {
+        let t = i.to_f32() / 48000.0
+        let turn = VX_TAU * f * (t + 0.0005 * (1.0 - (-t / 0.025).exp()))
+        let v: f32 = 0.0
+        for k in 0u64..8 {
+            let nn = (k + 1).to_f32()
+            v += (turn * nn).sin() * shares[k] * (-t * nn.sqrt() / 0.5).exp()
+        }
+        let damp = if t > held { (-(t - held) / 0.04).exp() } else { 1.0 }
+        out[first + i] += v * e.gain * damp * (t / 0.004).min(1.0)
+    }
+}
+
+/// Dry wooden percussion clicks; `midi` 1 is pitched a bit higher.
+fn vx_clicks(mut out: Vec<f32>, e: VxNote) {
+    let tune: f32 = if e.midi == 0 { 1.0 } else { 1.12 }
+    let dice: u64 = 77 + vx_sample_at(e.wall_at)
+    let first = vx_sample_at(e.at)
+    let n = vx_room_for(out, first, e.length)
+    for i in 0..n {
+        let t = i.to_f32() / 48000.0
+        dice = (dice % 4294967296 * 1664525 + 1013904223) % 4294967296
+        let noise = dice.to_f32() / 2147483648.0 - 1.0
+        let v = (VX_TAU * 2150.0 * tune * t).sin() * (-t / 0.006).exp()
+            + (VX_TAU * 3480.0 * tune * t).sin() * 0.55 * (-t / 0.0035).exp()
+            + (VX_TAU * 910.0 * tune * t).sin() * 0.5 * (-t / 0.008).exp()
+            + noise * 0.35 * (-t / 0.0012).exp()
+        out[first + i] += v * e.gain * (t / 0.0006).min(1.0) * ((0.05 - t) / 0.01).min(1.0).max(0.0)
+    }
+}

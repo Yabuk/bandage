@@ -1,0 +1,582 @@
+namespace bandage
+
+// The mix: NAME.mix.json, voices with gain, pan and tuning, tape, room, cuts, hush and mastering.
+
+pub struct PartMix {
+    pub name: str
+    pub voice: str
+    pub gain_db: f64
+    pub pan: f64
+    pub cents: Vec<f64>
+    pub offset_ms: Vec<f64>
+    pub accent_db: f64
+    pub ring_last: bool
+}
+
+pub struct RoomMix {
+    pub kind: str
+    pub wet_db: f64
+}
+
+pub struct TapeMix {
+    pub depth: f64
+}
+
+pub struct Cut {
+    pub from: str
+    pub to: str
+    pub fade_ms: f64
+}
+
+pub struct Hush {
+    pub from: str
+    pub to: str
+    pub db: f64
+    pub keep: Vec<str>
+}
+
+pub struct Mix {
+    pub length_s: f64
+    pub lufs: f64
+    pub peak_db: f64
+    pub room: RoomMix
+    pub tape: TapeMix
+    pub parts: Vec<PartMix>
+    pub cuts: Vec<Cut>
+    pub hush: Vec<Hush>
+    pub fonts: Vec<Sf2Font>
+}
+
+pub fn Mix.default() -> Mix {
+    Mix {
+        length_s: 0.0
+        lufs: -16.0
+        peak_db: -1.6
+        room: RoomMix { kind: "small_wood", wet_db: -14.0 }
+        tape: TapeMix { depth: 1.0 }
+        parts: []
+        cuts: []
+        hush: []
+        fonts: []
+    }
+}
+
+fn mx_default_voice(part: Part) -> str {
+    let s = part.instrument
+    if s.contains("celesta") || s.contains("celeste") || s.contains("music-box") || s.contains("harp") || s.contains("xylophone") { "celesta".clone() }
+    else if s.contains("accordion") { "accordion".clone() }
+    else if s.contains("contrabass") || s.contains("double-bass") || s.contains("string-bass") || s.contains("arco-bass") || s.contains("acoustic-bass") || s.contains("upright-bass") || s.contains("pizzicato") { "bass".clone() }
+    else if s.contains("percussion") { "clicks".clone() }
+    else { "harmonium".clone() }
+}
+
+fn mx_num(n: std.json.DocNode, key: str, def: f64, where: str) -> f64 fails { Trouble } {
+    match n.get(key) {
+        .None => def,
+        .Some(v) => match v.as_f64() {
+            .Some(x) => x,
+            .None => fail trouble(1, 1, "$where: \"$key\" must be a number"),
+        },
+    }
+}
+
+fn mx_str_req(n: std.json.DocNode, key: str, where: str) -> str fails { Trouble } {
+    match n.get(key) {
+        .None => fail trouble(1, 1, "$where: \"$key\" is missing"),
+        .Some(v) => match v.as_str() {
+            .Some(s) => s,
+            .None => fail trouble(1, 1, "$where: \"$key\" must be a string"),
+        },
+    }
+}
+
+fn mx_bool(n: std.json.DocNode, key: str, def: bool, where: str) -> bool fails { Trouble } {
+    match n.get(key) {
+        .None => def,
+        .Some(v) => match v.as_bool() {
+            .Some(b) => b,
+            .None => fail trouble(1, 1, "$where: \"$key\" must be true or false"),
+        },
+    }
+}
+
+fn mx_str_list(node: std.json.DocNode, key: str, where: str) -> Vec<str> fails { Trouble } {
+    let out: Vec<str> = []
+    if node.get(key) is .Some(v) {
+        if !v.is_array() { fail trouble(1, 1, "$where: \"$key\" must be an array") }
+        for i in 0..v.len() {
+            let it = v.at(i) ?? node
+            match it.as_str() {
+                .Some(s) => out.push(s),
+                .None => fail trouble(1, 1, "$where: \"$key\" must hold strings"),
+            }
+        }
+    }
+    out
+}
+
+fn mx_num_list(node: std.json.DocNode, key: str, where: str) -> Vec<f64> fails { Trouble } {
+    let out: Vec<f64> = []
+    if node.get(key) is .Some(v) {
+        if !v.is_array() { fail trouble(1, 1, "$where: \"$key\" must be an array") }
+        for i in 0..v.len() {
+            let it = v.at(i) ?? node
+            match it.as_f64() {
+                .Some(x) => out.push(x),
+                .None => fail trouble(1, 1, "$where: \"$key\" must hold numbers"),
+            }
+        }
+    }
+    out
+}
+
+/// Read NAME.mix.json, validate every name against the song and fill defaults.
+pub fn parse_mix(song: Song, text: str) -> Mix fails { Trouble } {
+    let doc = try { std.json.Doc.parse(text)? } catch { std.json.Bad { .. } => fail trouble(1, 1, "the mix file is not valid JSON") }
+    let root = std.json.Doc.root(doc)
+    if !root.is_object() { fail trouble(1, 1, "the mix file must be an object") }
+    let mix = Mix.default()
+    let configured: Vec<PartMix> = []
+
+    let it = root.fields()
+    loop {
+        let f = match it.next(root) {
+            .Some(v) => v,
+            .None => break,
+        }
+        let key = f.key_str()
+        if key == "length_s" {
+            mix.length_s = mx_num(root, "length_s", 0.0, "mix")?
+        } else if key == "lufs" {
+            mix.lufs = mx_num(root, "lufs", -16.0, "mix")?
+        } else if key == "peak_db" {
+            mix.peak_db = mx_num(root, "peak_db", -1.6, "mix")?
+        } else if key == "room" {
+            if !f.value.is_object() { fail trouble(1, 1, "mix: \"room\" must be an object") }
+            let rit = f.value.fields()
+            loop {
+                let rf = match rit.next(f.value) { .Some(v) => v, .None => break }
+                let rk = rf.key_str()
+                if rk == "kind" {
+                    let k = mx_str_req(f.value, "kind", "room")?
+                    if k != "small_wood" { fail trouble(1, 1, "unknown room kind \"$k\"") }
+                    mix.room.kind = k
+                } else if rk == "wet_db" {
+                    mix.room.wet_db = mx_num(f.value, "wet_db", -14.0, "room")?
+                } else {
+                    fail trouble(1, 1, "unknown room field \"$rk\"")
+                }
+            }
+        } else if key == "tape" {
+            if !f.value.is_object() { fail trouble(1, 1, "mix: \"tape\" must be an object") }
+            let tit = f.value.fields()
+            loop {
+                let tf = match tit.next(f.value) { .Some(v) => v, .None => break }
+                let tk = tf.key_str()
+                if tk == "depth" {
+                    mix.tape.depth = mx_num(f.value, "depth", 1.0, "tape")?
+                } else {
+                    fail trouble(1, 1, "unknown tape field \"$tk\"")
+                }
+            }
+        } else if key == "parts" {
+            if !f.value.is_object() { fail trouble(1, 1, "mix: \"parts\" must be an object") }
+            let pit = f.value.fields()
+            loop {
+                let pf = match pit.next(f.value) { .Some(v) => v, .None => break }
+                let pname = pf.key_str()
+                if part_index(song.parts, pname) is .None { fail trouble(1, 1, "unknown part \"$pname\"") }
+                if !pf.value.is_object() { fail trouble(1, 1, "part \"$pname\" must be an object") }
+                for old in configured { if old.name == pname { fail trouble(1, 1, "part \"$pname\" is given twice") } }
+                let voice = mx_str_req(pf.value, "voice", "part \"$pname\"")?
+                if voice_id(voice) is .None && sf2_voice_ref(voice) is .None { fail trouble(1, 1, "unknown voice \"$voice\"") }
+                let pm = PartMix {
+                    name: pname.clone()
+                    voice
+                    gain_db: 0.0
+                    pan: 0.0
+                    cents: []
+                    offset_ms: []
+                    accent_db: 0.0
+                    ring_last: false
+                }
+                let qit = pf.value.fields()
+                loop {
+                    let qf = match qit.next(pf.value) { .Some(v) => v, .None => break }
+                    let qk = qf.key_str()
+                    if qk == "voice" {
+                        // already read
+                    } else if qk == "gain_db" {
+                        pm.gain_db = mx_num(pf.value, "gain_db", 0.0, "part \"$pname\"")?
+                    } else if qk == "pan" {
+                        pm.pan = mx_num(pf.value, "pan", 0.0, "part \"$pname\"")?
+                    } else if qk == "cents" {
+                        pm.cents = mx_num_list(pf.value, "cents", "part \"$pname\"")?
+                    } else if qk == "offset_ms" {
+                        pm.offset_ms = mx_num_list(pf.value, "offset_ms", "part \"$pname\"")?
+                    } else if qk == "accent_db" {
+                        pm.accent_db = mx_num(pf.value, "accent_db", 0.0, "part \"$pname\"")?
+                    } else if qk == "ring_last" {
+                        pm.ring_last = mx_bool(pf.value, "ring_last", false, "part \"$pname\"")?
+                    } else {
+                        fail trouble(1, 1, "unknown field \"$qk\" in part \"$pname\"")
+                    }
+                }
+                configured.push(pm)
+            }
+        } else if key == "cuts" {
+            if !f.value.is_array() { fail trouble(1, 1, "mix: \"cuts\" must be an array") }
+            for i in 0..f.value.len() {
+                let item = f.value.at(i) ?? root
+                if !item.is_object() { fail trouble(1, 1, "a cut must be an object") }
+                let cit = item.fields()
+                let cut = Cut { from: "", to: "", fade_ms: 12.0 }
+                loop {
+                    let cf = match cit.next(item) { .Some(v) => v, .None => break }
+                    let ck = cf.key_str()
+                    if ck == "from" { cut.from = mx_str_req(item, "from", "cut")? }
+                    else if ck == "to" { cut.to = mx_str_req(item, "to", "cut")? }
+                    else if ck == "fade_ms" { cut.fade_ms = mx_num(item, "fade_ms", 12.0, "cut")? }
+                    else { fail trouble(1, 1, "unknown cut field \"$ck\"") }
+                }
+                if cut.from.is_empty() || cut.to.is_empty() { fail trouble(1, 1, "a cut needs from and to markers") }
+                if mark_at(song, cut.from) is .None { fail trouble(1, 1, "unknown marker \"${cut.from}\"") }
+                if mark_at(song, cut.to) is .None { fail trouble(1, 1, "unknown marker \"${cut.to}\"") }
+                if cut.fade_ms < 0.0 { fail trouble(1, 1, "a cut fade must not be negative") }
+                mix.cuts.push(cut)
+            }
+        } else if key == "hush" {
+            if !f.value.is_array() { fail trouble(1, 1, "mix: \"hush\" must be an array") }
+            for i in 0..f.value.len() {
+                let item = f.value.at(i) ?? root
+                if !item.is_object() { fail trouble(1, 1, "a hush must be an object") }
+                let hit = item.fields()
+                let hush = Hush { from: "", to: "", db: -36.0, keep: [] }
+                loop {
+                    let hf = match hit.next(item) { .Some(v) => v, .None => break }
+                    let hk = hf.key_str()
+                    if hk == "from" { hush.from = mx_str_req(item, "from", "hush")? }
+                    else if hk == "to" { hush.to = mx_str_req(item, "to", "hush")? }
+                    else if hk == "db" { hush.db = mx_num(item, "db", -36.0, "hush")? }
+                    else if hk == "keep" { hush.keep = mx_str_list(item, "keep", "hush")? }
+                    else { fail trouble(1, 1, "unknown hush field \"$hk\"") }
+                }
+                if hush.from.is_empty() || hush.to.is_empty() { fail trouble(1, 1, "a hush needs from and to markers") }
+                if mark_at(song, hush.from) is .None { fail trouble(1, 1, "unknown marker \"${hush.from}\"") }
+                if mark_at(song, hush.to) is .None { fail trouble(1, 1, "unknown marker \"${hush.to}\"") }
+                for k in hush.keep {
+                    if part_index(song.parts, k) is .None { fail trouble(1, 1, "unknown part \"$k\" in hush keep") }
+                }
+                mix.hush.push(hush)
+            }
+        } else {
+            fail trouble(1, 1, "unknown mix field \"$key\"")
+        }
+    }
+
+    // One config for every part in the song: configured or the instrument's default voice.
+    for p in song.parts {
+        let found = false
+        for pm in configured {
+            if pm.name == p.name { mix.parts.push(pm.clone()); found = true }
+        }
+        if !found {
+            mix.parts.push(PartMix {
+                name: p.name.clone()
+                voice: mx_default_voice(p)
+                gain_db: 0.0
+                pan: 0.0
+                cents: []
+                offset_ms: []
+                accent_db: 0.0
+                ring_last: false
+            })
+        }
+    }
+    mix
+}
+
+// ---- rendering ----
+
+fn mx_sample_at(seconds: f64) -> u64 { (seconds * 48000.0).round().to_u64() }
+
+fn mx_find_cfg(mix: Mix, part: Part) -> PartMix {
+    for pm in mix.parts {
+        if pm.name == part.name { return pm.clone() }
+    }
+    PartMix {
+        name: part.name.clone()
+        voice: mx_default_voice(part)
+        gain_db: 0.0
+        pan: 0.0
+        cents: []
+        offset_ms: []
+        accent_db: 0.0
+        ring_last: false
+    }
+}
+
+fn mx_db(x: f64) -> f64 { 10.0f64.pow(x / 20.0) }
+
+fn mx_wobble(mut line: Vec<f32>, depth: f64, global_from: f64) {
+    if depth == 0.0 { return }
+    let was = line.clone()
+    for i in 0..line.len() {
+        let t = (global_from + i.to_f64() / 48000.0).to_f32()
+        let late = (48.0 * depth).to_f32() * (1.0 + 0.82 * (6.2831855f32 * 0.55 * t).sin() + 0.06 * (6.2831855f32 * 6.3 * t).sin())
+        let from = i.to_f32() - late
+        if from < 0.0 {
+            line[i] = 0.0
+            continue
+        }
+        let k = from.floor().to_u64()
+        let x = from - from.floor()
+        let next = std.num.min(k + 1, was.len() - 1)
+        line[i] = was[k] * (1.0 - x) + was[next] * x
+    }
+}
+
+fn mx_room(mut line: Vec<f32>, walls: [(u64, f32); 3], combs: [u64; 2], wet: f32) {
+    let was = line.clone()
+    for (late, share) in walls {
+        if late >= line.len() { continue }
+        let start = late
+        for i in start..line.len() { line[i] += was[i - start] * share * wet }
+    }
+    for c in combs {
+        if c >= line.len() { continue }
+        let clen = c
+        let ring: Vec<f32> = []
+        for _ in 0..clen { ring.push(0.0) }
+        let at: u64 = 0
+        let dull: f32 = 0.0
+        for i in 0..line.len() {
+            let out = ring[at]
+            dull += (out - dull) * 0.45
+            ring[at] = was[i] + dull * 0.36
+            at += 1
+            if at == clen { at = 0 }
+            line[i] += out * 0.085 * wet
+        }
+    }
+}
+
+fn mx_apply_hush(mut line: Vec<f32>, from: f64, to: f64, db: f64, global_from: f64) {
+    let target = mx_db(db)
+    let a = mx_sample_at(from - global_from)
+    let b = mx_sample_at(to - global_from)
+    let start = if a > 0 { a } else { 0 }
+    let end = std.num.min(b, line.len())
+    let i = start
+    while i < end {
+        let gt = global_from + i.to_f64() / 48000.0
+        let up = ((gt - from) / 0.03).max(0.0).min(1.0)
+        let down = ((to - gt) / 0.004).max(0.0).min(1.0)
+        let gone = up.min(down)
+        line[i] *= (1.0 - gone * (1.0 - target)).to_f32()
+        i += 1
+    }
+}
+
+fn mx_auto_length(song: Song) -> f64 {
+    let end: f64 = 0.0
+    for n in song.notes {
+        if n.at + n.length > end { end = n.at + n.length }
+    }
+    end + 0.5
+}
+
+struct MxSeg { from: f64, to: f64, fade_ms: f64 }
+
+pub fn render(song: Song, mix: Mix) -> audio.Buffer fails { Trouble } {
+    let length_s = if mix.length_s > 0.0 { mix.length_s } else { mx_auto_length(song) }
+    if length_s <= 0.0 { fail trouble(1, 1, "the mix has no length") }
+    let total_frames = mx_sample_at(length_s)
+    let raw: Vec<f32> = []
+    for _ in 0..(total_frames * 2) { raw.push(0.0) }
+
+    // Segments to cut: each gets its own tails and room, and fades out over fade_ms before `to`.
+    let segs: Vec<MxSeg> = []
+    if mix.cuts.is_empty() {
+        segs.push(MxSeg { from: 0.0, to: length_s, fade_ms: 0.0 })
+    } else {
+        for c in mix.cuts {
+            let a = mark_at(song, c.from) ?? 0.0
+            let b = mark_at(song, c.to) ?? length_s
+            if b <= a { fail trouble(1, 1, "cut from ${c.from} to ${c.to} goes backwards") }
+            segs.push(MxSeg { from: a, to: b, fade_ms: c.fade_ms })
+        }
+        // sort by start time
+        let si: u64 = 1
+        while si < segs.len() {
+            let x = segs[si]
+            let j = si
+            while j > 0 && segs[j - 1].from > x.from {
+                segs[j] = segs[j - 1]
+                j -= 1
+            }
+            segs[j] = x
+            si += 1
+        }
+    }
+
+    let cfgs: Vec<PartMix> = []
+    for p in song.parts { cfgs.push(mx_find_cfg(mix, p)) }
+    let sf_ixs: Vec<i64> = []
+    let sf_scales: Vec<f64> = []
+    for pi in 0..cfgs.len() {
+        let cfg = cfgs[pi].clone()
+        if sf2_voice_ref(cfg.voice) is .Some(r) {
+            let ix: i64 = -1
+            let fi: u64 = 0
+            while fi < mix.fonts.len() {
+                if mix.fonts[fi].path == r.path { ix = fi.to_i64() }
+                fi += 1
+            }
+            if ix < 0 { fail trouble(1, 1, "soundfont \"${r.path}\" is not loaded") }
+            let sc = sf2_voice_scale(mix.fonts[ix.to_u64()], r.bank, r.program)?
+            sf_ixs.push(ix)
+            sf_scales.push(sc)
+        } else {
+            sf_ixs.push(-1i64)
+            sf_scales.push(0.0)
+        }
+    }
+    let counters: Vec<u64> = []
+    let last_at: Vec<f64> = []
+    for _ in 0..song.parts.len() {
+        counters.push(0)
+        last_at.push(-1.0e30)
+    }
+    for n in song.notes {
+        let pi = n.part.to_u64()
+        if pi < last_at.len() && n.at > last_at[pi] { last_at[pi] = n.at }
+    }
+    let wet = mx_db(mix.room.wet_db + 14.0).to_f32()
+    let rise = 0.001
+
+    for seg in segs {
+        let seg_frames = mx_sample_at(seg.to - seg.from)
+        if seg_frames == 0 { continue }
+        let seg_len_s = (seg.to - seg.from)
+        let seg_left: Vec<f32> = []
+        let seg_right: Vec<f32> = []
+        for _ in 0..seg_frames { seg_left.push(0.0); seg_right.push(0.0) }
+
+        for pi in 0..song.parts.len() {
+            let cfg = cfgs[pi].clone()
+            let part = song.parts[pi].clone()
+            let voice0 = voice_id(cfg.voice) ?? .Celesta
+            // notes of this part that start in this segment
+            let ids: Vec<u64> = []
+            for ni in 0..song.notes.len() {
+                let n = song.notes[ni]
+                if n.part.to_u64() != pi { continue }
+                if n.at < seg.from - 1.0e-6 || n.at >= seg.to - 1.0e-6 { continue }
+                ids.push(ni)
+            }
+            if ids.is_empty() { continue }
+            let left: Vec<f32> = []
+            let right: Vec<f32> = []
+            for _ in 0..seg_frames { left.push(0.0); right.push(0.0) }
+
+            for ni in ids {
+                let n = song.notes[ni]
+                let accent_factor = if cfg.accent_db != 0.0 {
+                    let (bar, start, _t, _u) = ck_bar_info(song, pi.to_u32(), n.at)
+                    let _ = bar
+                    if (n.at - start).abs() < 0.002 { mx_db(cfg.accent_db) } else { 1.0 }
+                } else { 1.0 }
+                let full_gain = mx_db(cfg.gain_db) * accent_factor
+                let gain = (n.volume.to_f64() / 100.0) * full_gain
+                let ccount = counters[pi]
+                let cents = if cfg.cents.is_empty() { 0.0 } else { cfg.cents[ccount % cfg.cents.len()] }
+                let at_mark = false
+                for m in song.marks {
+                    if (n.at - m.at).abs() < 0.002 { at_mark = true }
+                }
+                let shift_s = if cfg.offset_ms.is_empty() || at_mark { 0.0 } else { cfg.offset_ms[ccount % cfg.offset_ms.len()] / 1000.0 }
+                counters[pi] = ccount + 1
+                let held = n.sounds
+                let note_t = std.num.max(0.0, n.at - seg.from + shift_s)
+                let start = mx_sample_at(note_t)
+                if sf_ixs[pi] >= 0 {
+                    let r = sf2_voice_ref(cfg.voice) ?? Sf2VoiceRef { path: "", bank: 0u16, program: 0u16 }
+                    let ext_pan = std.num.max(-1.0, std.num.min(1.0, cfg.pan + (n.pan.to_f64() - 50.0) / 50.0))
+                    let (zl, zr) = sf2_render_note(mix.fonts[sf_ixs[pi].to_u64()], r.bank, r.program, n.midi, n.volume, held, cents, ext_pan.to_f32(), (full_gain * sf_scales[pi]).to_f32())?
+                    let kount = std.num.min(zl.len(), if start < seg_frames { seg_frames - start } else { 0 })
+                    for k in 0..kount {
+                        left[start + k] += zl[k]
+                        right[start + k] += zr[k]
+                    }
+                } else {
+                    let ring = cfg.ring_last && (n.at - last_at[pi]).abs() < 1.0e-9
+                    let tail = match voice0 {
+                        .Celesta => if ring { held } else { held + 0.6 },
+                        .Harmonium => held + 0.04,
+                        .Accordion => held + 0.04,
+                        .Bass => held + 0.15,
+                        .Clicks => held,
+                    }
+                    let chunk_frames = mx_sample_at(tail) + 1
+                    let chunk: Vec<f32> = []
+                    for _ in 0..chunk_frames { chunk.push(0.0) }
+                    vx_play(mut chunk, VxNote {
+                        at: 0.0
+                        wall_at: n.at
+                        length: held
+                        midi: n.midi
+                        cents: cents.to_f32()
+                        gain: gain.to_f32()
+                        ring
+                    }, voice0)
+                    let pan = (cfg.pan + (n.pan.to_f64() - 50.0) / 50.0).max(-1.0).min(1.0)
+                    let (gl, gr) = audio.equal_power_pan(pan.to_f32())
+                    let kount = std.num.min(chunk.len(), if start < seg_frames { seg_frames - start } else { 0 })
+                    for k in 0..kount {
+                        left[start + k] += chunk[k] * gl
+                        right[start + k] += chunk[k] * gr
+                    }
+                }
+            }
+            // tape and room act on this part's own copy, so a hush also takes its room with it
+            mx_wobble(mut left, mix.tape.depth, seg.from)
+            mx_wobble(mut right, mix.tape.depth, seg.from)
+            mx_room(mut left, [(350, 0.2), (629, 0.14), (946, 0.09)], [1426, 1781], wet)
+            mx_room(mut right, [(427, 0.2), (734, 0.13), (1109, 0.09)], [1511, 1867], wet)
+            for h in mix.hush {
+                let kept = false
+                for k in h.keep { if k == part.name { kept = true } }
+                if kept { continue }
+                let a = mark_at(song, h.from) ?? 0.0
+                let b = mark_at(song, h.to) ?? 0.0
+                mx_apply_hush(mut left, a, b, h.db, seg.from)
+                mx_apply_hush(mut right, a, b, h.db, seg.from)
+            }
+            for i in 0..seg_frames {
+                seg_left[i] += left[i]
+                seg_right[i] += right[i]
+            }
+        }
+
+        // Gate: short rise at the start, fade over fade_ms before the end.
+        let fade_s = seg.fade_ms / 1000.0
+        for i in 0..seg_frames {
+            let t = i.to_f64() / 48000.0
+            let up = std.num.min(t / rise, 1.0)
+            let down = if fade_s > 0.0 { std.num.max(std.num.min((seg_len_s - t) / fade_s, 1.0), 0.0) } else { 1.0 }
+            let g = (up * down).to_f32()
+            seg_left[i] *= g
+            seg_right[i] *= g
+        }
+        let offset = mx_sample_at(seg.from)
+        let cnt = std.num.min(seg_frames, if offset < total_frames { total_frames - offset } else { 0 })
+        for i in 0..cnt {
+            raw[(offset + i) * 2] += seg_left[i]
+            raw[(offset + i) * 2 + 1] += seg_right[i]
+        }
+    }
+
+    let buf = audio.Buffer { sample_rate: 48000u32, samples: raw }
+    audio.master_buffer_lufs(buf, mix.lufs.to_f32(), mix.peak_db.to_f32())
+}

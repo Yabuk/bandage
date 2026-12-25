@@ -1,0 +1,557 @@
+namespace bandage
+
+// A tiny SoundFont 2 built here, plus its player and reader refusals.
+
+fn tb_u16(mut b: std.bytes.Bytes, v: u32) {
+    b.push_byte((v & 255u32).to_u8())
+    b.push_byte(((v >> 8) & 255u32).to_u8())
+}
+
+fn tb_u32(mut b: std.bytes.Bytes, v: u64) {
+    b.push_byte((v & 255u64).to_u8())
+    b.push_byte(((v >> 8) & 255u64).to_u8())
+    b.push_byte(((v >> 16) & 255u64).to_u8())
+    b.push_byte(((v >> 24) & 255u64).to_u8())
+}
+
+fn tb_name(mut b: std.bytes.Bytes, s: str) {
+    let i: u64 = 0
+    while i < 20u64 {
+        if i < s.len() { b.push_byte(s.byte(i)) } else { b.push_byte(0u8) }
+        i += 1u64
+    }
+}
+
+fn tb_chunk(mut out: std.bytes.Bytes, tag: str, body: Vec<u8>) {
+    out.push_str(tag)
+    tb_u32(mut out, body.len())
+    out.push_bytes(body.view_of())
+}
+
+fn tb_list(mut out: std.bytes.Bytes, kind: str, body: Vec<u8>) {
+    out.push_str("LIST")
+    tb_u32(mut out, body.len() + 4u64)
+    out.push_str(kind)
+    out.push_bytes(body.view_of())
+}
+
+fn tb_gen(mut b: std.bytes.Bytes, op: u32, amount: i32) {
+    b.push_byte((op & 255u32).to_u8())
+    b.push_byte(((op >> 8) & 255u32).to_u8())
+    let u = amount & 0xFFFF
+    b.push_byte((u & 255).to_u8())
+    b.push_byte(((u >> 8) & 255).to_u8())
+}
+
+fn tb_phdr(mut b: std.bytes.Bytes, name: str, prog: u32, bank: u32, bag: u32) {
+    tb_name(mut b, name)
+    tb_u16(mut b, prog)
+    tb_u16(mut b, bank)
+    tb_u16(mut b, bag)
+    tb_u32(mut b, 0u64)
+    tb_u32(mut b, 0u64)
+    tb_u32(mut b, 0u64)
+}
+
+fn tb_inst(mut b: std.bytes.Bytes, name: str, bag: u32) {
+    tb_name(mut b, name)
+    tb_u16(mut b, bag)
+}
+
+fn tb_shdr(mut b: std.bytes.Bytes, name: str, start: u64, end: u64, ls: u64, le: u64, rate: u32, pitch: u32, corr: u32, link: u32, stype: u32) {
+    tb_name(mut b, name)
+    tb_u32(mut b, start)
+    tb_u32(mut b, end)
+    tb_u32(mut b, ls)
+    tb_u32(mut b, le)
+    tb_u32(mut b, rate.to_u64())
+    b.push_byte((pitch & 255u32).to_u8())
+    b.push_byte((corr & 255u32).to_u8())
+    tb_u16(mut b, link)
+    tb_u16(mut b, stype)
+}
+
+fn tb_bag(mut b: std.bytes.Bytes, gen: u32, modv: u32) {
+    tb_u16(mut b, gen)
+    tb_u16(mut b, modv)
+}
+
+fn tb_tiny_sf2() -> Vec<u8> {
+    // sample 0: 100 samples of a 440 Hz sine at 44000 Hz, looping; sample 1: 72000 flat samples
+    let smpl = std.bytes.Bytes.new()
+    let i: u64 = 0
+    while i < 100u64 {
+        let x = (6.283185307179586 * i.to_f64() / 100.0).sin() * 16000.0
+        let v = x.round().to_i32()
+        let u = v & 0xFFFF
+        smpl.push_byte((u & 255).to_u8())
+        smpl.push_byte(((u >> 8) & 255).to_u8())
+        i += 1u64
+    }
+    i = 0
+    while i < 72000u64 {
+        smpl.push_byte(0u8)
+        smpl.push_byte(64u8) // 16384 = 0.5
+        i += 1u64
+    }
+
+    let sdta = std.bytes.Bytes.new()
+    tb_chunk(mut sdta, "smpl", smpl.into_vec())
+    let sdta_body = std.bytes.Bytes.new()
+    sdta_body.push_bytes(sdta.view_of())
+
+    // pgen: preset0 global pan 500; preset0 zone instrument0; preset1 zone instrument1; terminal
+    let pgen = std.bytes.Bytes.new()
+    tb_gen(mut pgen, 17u32, 500i32)
+    tb_gen(mut pgen, 41u32, 0i32)
+    tb_gen(mut pgen, 41u32, 1i32)
+    tb_gen(mut pgen, 0u32, 0i32)
+    let pbag = std.bytes.Bytes.new()
+    tb_bag(mut pbag, 0u32, 0u32)
+    tb_bag(mut pbag, 1u32, 0u32)
+    tb_bag(mut pbag, 2u32, 0u32)
+    tb_bag(mut pbag, 3u32, 0u32)
+    let pmod = std.bytes.Bytes.new()
+    for _ in 0..10u64 { pmod.push_byte(0u8) }
+
+    // igen: inst0 vel zones (looped sine), inst1 global envelope + key zones (one-shot)
+    let igen = std.bytes.Bytes.new()
+    // inst0 zone 0: vel 0..79, pan -500, sample 0, loop mode 1
+    tb_gen(mut igen, 44u32, 0x4F00i32) // lo=0, hi=79
+    tb_gen(mut igen, 17u32, -500i32)
+    tb_gen(mut igen, 53u32, 0i32)
+    tb_gen(mut igen, 54u32, 1i32)
+    // inst0 zone 1: vel 80..127, pan +450, sample 0, loop mode 1
+    tb_gen(mut igen, 44u32, 0x7F50i32) // lo=80, hi=127
+    tb_gen(mut igen, 17u32, 450i32)
+    tb_gen(mut igen, 53u32, 0i32)
+    tb_gen(mut igen, 54u32, 1i32)
+    // inst1 global: delay, attack 0.25s, hold 0.25s, decay 0.25s, sustain 100cB, release 0.25s
+    tb_gen(mut igen, 33u32, -12000i32)
+    tb_gen(mut igen, 34u32, -2400i32)
+    tb_gen(mut igen, 35u32, -2400i32)
+    tb_gen(mut igen, 36u32, -2400i32)
+    tb_gen(mut igen, 37u32, 100i32)
+    tb_gen(mut igen, 38u32, -2400i32)
+    // inst1 key zone 0: key 0..63, pan -450, sample 1
+    tb_gen(mut igen, 43u32, 0x3F00i32)
+    tb_gen(mut igen, 17u32, -450i32)
+    tb_gen(mut igen, 53u32, 1i32)
+    // inst1 key zone 1: key 64..127, pan +450, sample 1
+    tb_gen(mut igen, 43u32, 0x7F40i32)
+    tb_gen(mut igen, 17u32, 450i32)
+    tb_gen(mut igen, 53u32, 1i32)
+    // terminal
+    tb_gen(mut igen, 0u32, 0i32)
+
+    let ibag = std.bytes.Bytes.new()
+    tb_bag(mut ibag, 0u32, 0u32)
+    tb_bag(mut ibag, 4u32, 0u32)
+    tb_bag(mut ibag, 8u32, 0u32)
+    tb_bag(mut ibag, 14u32, 0u32)
+    tb_bag(mut ibag, 17u32, 0u32)
+    tb_bag(mut ibag, 20u32, 0u32)
+    let imod = std.bytes.Bytes.new()
+    for _ in 0..10u64 { imod.push_byte(0u8) }
+
+    let phdr = std.bytes.Bytes.new()
+    tb_phdr(mut phdr, "Loop", 0u32, 0u32, 0u32)
+    tb_phdr(mut phdr, "OneShot", 1u32, 0u32, 2u32)
+    tb_phdr(mut phdr, "EOP", 0u32, 0u32, 3u32)
+    let inst = std.bytes.Bytes.new()
+    tb_inst(mut inst, "LoopInst", 0u32)
+    tb_inst(mut inst, "OneInst", 2u32)
+    tb_inst(mut inst, "EOI", 5u32)
+    let shdr = std.bytes.Bytes.new()
+    tb_shdr(mut shdr, "SINE", 0u64, 100u64, 0u64, 100u64, 44000u32, 69u32, 0u32, 0u32, 1u32)
+    tb_shdr(mut shdr, "FLAT", 100u64, 72100u64, 100u64, 100u64, 48000u32, 60u32, 0u32, 0u32, 1u32)
+    tb_shdr(mut shdr, "EOS", 0u64, 0u64, 0u64, 0u64, 0u32, 0u32, 0u32, 0u32, 0u32)
+
+    let pdta = std.bytes.Bytes.new()
+    tb_chunk(mut pdta, "phdr", phdr.into_vec())
+    tb_chunk(mut pdta, "pbag", pbag.into_vec())
+    tb_chunk(mut pdta, "pmod", pmod.into_vec())
+    tb_chunk(mut pdta, "pgen", pgen.into_vec())
+    tb_chunk(mut pdta, "inst", inst.into_vec())
+    tb_chunk(mut pdta, "ibag", ibag.into_vec())
+    tb_chunk(mut pdta, "imod", imod.into_vec())
+    tb_chunk(mut pdta, "igen", igen.into_vec())
+    tb_chunk(mut pdta, "shdr", shdr.into_vec())
+
+    let ifil = std.bytes.Bytes.new()
+    ifil.push_byte(2u8); ifil.push_byte(0u8); ifil.push_byte(1u8); ifil.push_byte(0u8)
+    let info = std.bytes.Bytes.new()
+    tb_chunk(mut info, "ifil", ifil.into_vec())
+
+    let riff_body = std.bytes.Bytes.new()
+    riff_body.push_str("sfbk")
+    tb_list(mut riff_body, "INFO", info.into_vec())
+    tb_list(mut riff_body, "sdta", sdta_body.into_vec())
+    tb_list(mut riff_body, "pdta", pdta.into_vec())
+
+    let out = std.bytes.Bytes.new()
+    out.push_str("RIFF")
+    tb_u32(mut out, riff_body.len())
+    out.push_str("sfbk")
+    out.push_bytes(riff_body.view_of()[4..riff_body.len()])
+    out.into_vec()
+}
+
+fn tb_find(bytes: Vec<u8>, tag: str) -> u64 {
+    let n = bytes.len()
+    let m = tag.len()
+    let i: u64 = 0
+    while i + m <= n {
+        let ok = true
+        let j: u64 = 0
+        while j < m {
+            if bytes[i + j] != tag.byte(j) { ok = false; break }
+            j += 1u64
+        }
+        if ok { return i }
+        i += 1u64
+    }
+    n
+}
+
+fn sf2_bad(bytes: Vec<u8>) -> bool {
+    try {
+        let _ = sf2_open(bytes.clone())?
+        false
+    } catch {
+        Trouble { .. } => true
+    }
+}
+
+fn tb_rms(v: Vec<f32>, from: u64, to: u64) -> f64 {
+    let b = std.num.min(to, v.len())
+    if b <= from { return 0.0 }
+    let sum: f64 = 0.0
+    let i = from
+    while i < b {
+        let x = v[i].to_f64()
+        sum += x * x
+        i += 1u64
+    }
+    (sum / (b - from).to_f64()).sqrt()
+}
+
+fn tb_goertzel(samples: Vec<f32>, from: u64, to: u64, hz: f64) -> f64 {
+    let b = std.num.min(to, samples.len())
+    if b <= from + 4u64 { return 0.0 }
+    let n = b - from
+    let turn = 6.283185307179586 * hz / 48000.0
+    let twice = 2.0 * turn.cos()
+    let s1: f64 = 0.0
+    let s2: f64 = 0.0
+    let i: u64 = 0
+    while i < n {
+        let w = 0.5 - 0.5 * (6.283185307179586 * i.to_f64() / n.to_f64()).cos()
+        let s0 = samples[from + i].to_f64() * w + twice * s1 - s2
+        s2 = s1
+        s1 = s0
+        i += 1u64
+    }
+    (s1 * s1 + s2 * s2 - twice * s1 * s2).max(0.0).sqrt() * 4.0 / n.to_f64()
+}
+
+fn tb_pitch_cents(samples: Vec<f32>, guess: f64) -> f64 {
+    let from: u64 = 4800u64
+    let to: u64 = 19200u64
+    let best_c: f64 = 0.0
+    let best_v: f64 = -1.0
+    let c: i32 = -40
+    while c <= 40 {
+        let hz = guess * 2.0f64.pow(c.to_f64() / 1200.0)
+        let v = tb_goertzel(samples, from, to, hz)
+        if v > best_v { best_v = v; best_c = c.to_f64() }
+        c += 4
+    }
+    let lc = best_c - 5.0
+    let hc = best_c + 5.0
+    let step: f64 = 0.25
+    let c2 = lc
+    let steps = ((hc - lc) / step).round().to_i32()
+    let k: i32 = 0
+    while k <= steps {
+        let cc = lc + k.to_f64() * step
+        let hz = guess * 2.0f64.pow(cc / 1200.0)
+        let v = tb_goertzel(samples, from, to, hz)
+        if v > best_v { best_v = v; best_c = cc }
+        k += 1
+    }
+    best_c
+}
+
+test "soundfont presets, velocity range, preset global zone and key range" {
+    let font = sf2_open(tb_tiny_sf2())?
+    let ps = sf2_presets(font)
+    assert ps.len() == 2
+    assert ps[0].bank == 0 && ps[0].program == 0 && ps[0].name == "Loop"
+    assert ps[1].bank == 0 && ps[1].program == 1 && ps[1].name == "OneShot"
+
+    // velocity below 80 chooses zone 0 (pan -500) and the preset global pan +500 centres it
+    let (l1, r1) = sf2_render_note(font, 0u16, 0u16, 69i32, 40.0f32, 0.4f64, 0.0f64, 0.0f32, 1.0f32)?
+    let rl = tb_rms(l1, 4800u64, 16000u64)
+    let rr = tb_rms(r1, 4800u64, 16000u64)
+    assert (rl / rr - 1.0).abs() < 0.02
+    // velocity 80 and up chooses zone 1: pan sits hard right after the global pan
+    let (l2, r2) = sf2_render_note(font, 0u16, 0u16, 69i32, 80.0f32, 0.4f64, 0.0f64, 0.0f32, 1.0f32)?
+    let rl2 = tb_rms(l2, 4800u64, 16000u64)
+    let rr2 = tb_rms(r2, 4800u64, 16000u64)
+    assert rr2 > rl2 * 2.0
+}
+
+test "key ranges choose the right zone" {
+    let font = sf2_open(tb_tiny_sf2())?
+    // program 1: key 60 is zone 0 (left), key 70 is zone 1 (right)
+    let (la, ra) = sf2_render_note(font, 0u16, 1u16, 60i32, 80.0f32, 0.3f64, 0.0f64, 0.0f32, 1.0f32)?
+    let (lb, rb) = sf2_render_note(font, 0u16, 1u16, 70i32, 80.0f32, 0.3f64, 0.0f64, 0.0f32, 1.0f32)?
+    assert tb_rms(la, 4800u64, 12000u64) > tb_rms(ra, 4800u64, 12000u64) * 2.0
+    assert tb_rms(rb, 4800u64, 12000u64) > tb_rms(lb, 4800u64, 12000u64) * 2.0
+}
+
+test "a looped sine is within two cents over five octaves and does not click at the loop" {
+    let font = sf2_open(tb_tiny_sf2())?
+    let keys = [57i32, 69, 81, 93, 105]
+    for key in keys {
+        let guess = 440.0 * 2.0f64.pow((key - 69).to_f64() / 12.0)
+        let (l, r) = sf2_render_note(font, 0u16, 0u16, key, 80.0f32, 0.45f64, 0.0f64, 0.0f32, 1.0f32)?
+        let sig = if r.len() >= l.len() { r } else { l }
+        let cents = tb_pitch_cents(sig, guess)
+        assert cents.abs() <= 2.0
+        if key == 69i32 {
+            let n = sig.len() - 4800u64
+            let peak: f64 = 0.000001
+            let i: u64 = 4800u64
+            while i < n { let v = sig[i].to_f64().abs(); if v > peak { peak = v }; i += 1u64 }
+            let jump: f64 = 0.0
+            i = 4801u64
+            while i < n {
+                let d = (sig[i] - sig[i - 1u64]).to_f64().abs()
+                if d > jump { jump = d }
+                i += 1u64
+            }
+            assert jump < peak * 0.09
+        }
+    }
+}
+
+fn tb_amp_at(v: Vec<f32>, sec: f64) -> f64 {
+    let f = (sec * 48000.0).round().to_u64()
+    let sum: f64 = 0.0
+    let c: u64 = 0
+    let i = f
+    while i < std.num.min(f + 8u64, v.len()) {
+        sum += v[i].to_f64().abs()
+        c += 1u64
+        i += 1u64
+    }
+    if c == 0u64 { 0.0 } else { sum / c.to_f64() }
+}
+
+fn tb_cross_time(v: Vec<f32>, from: f64, to: f64, level: f64, rising: bool) -> f64 {
+    let a = (from * 48000.0).round().to_u64()
+    let b = std.num.min((to * 48000.0).round().to_u64(), v.len())
+    let step: u64 = 16u64
+    let i = a
+    while i + step < b {
+        let x0 = tb_amp_at(v, i.to_f64() / 48000.0)
+        let x1 = tb_amp_at(v, (i + step).to_f64() / 48000.0)
+        let hit = if rising { x0 < level && x1 >= level } else { x0 > level && x1 <= level }
+        if hit {
+            let span = x1 - x0
+            let t = if span.abs() < 1.0e-12 { 0.0 } else { (level - x0) / span }
+            return (i.to_f64() + t * step.to_f64()) / 48000.0
+        }
+        i += step
+    }
+    (b.to_f64()) / 48000.0
+}
+
+test "the volume envelope follows its timecents and centibels" {
+    let font = sf2_open(tb_tiny_sf2())?
+    // program 1: delay ~1 ms, attack 0.25 s, hold 0.25 s, decay 0.25 s (100 dB/0.25 s = 400 dB/s),
+    // sustain 10 dB (0.3162), release 0.25 s (400 dB/s); note held 0.9 s.
+    let (l, r) = sf2_render_note(font, 0u16, 1u16, 60i32, 80.0f32, 0.9f64, 0.0f64, 0.0f32, 1.0f32)?
+    let sig = if l.len() >= r.len() { l } else { r }
+    let peak = tb_amp_at(sig, 0.35)
+    assert peak > 0.0001
+    let sustain = tb_amp_at(sig, 0.80)
+    assert (sustain / peak - 0.31622776601683794).abs() < 0.01
+
+    // attack is linear in amplitude: reaches half the peak at delay + 0.125 s
+    let t_attack = tb_cross_time(sig, 0.0, 0.24, peak * 0.5, true)
+    assert (t_attack - 0.126).abs() <= 0.0125
+    // decay is linear in dB at 400 dB/s: drops 5 dB (0.5623) at 0.501 + 0.0125 s
+    let mid_db = 10.0f64.pow(-5.0 / 20.0) * peak
+    let t_decay = tb_cross_time(sig, 0.50, 0.60, mid_db, false)
+    assert (t_decay - 0.5135).abs() <= 0.006
+    // release is linear in dB at 400 dB/s: drops 20 dB (0.1x sustain) at 0.90 + 0.05 s
+    let t_release = tb_cross_time(sig, 0.90, 1.05, sustain * 0.1, false)
+    assert (t_release - 0.95).abs() <= 0.006
+}
+
+test "velocity-to-filter-cutoff warms softer notes" {
+    let font = sf2_open(tb_tiny_sf2())?
+    // program 0 looped 440 Hz sine played four octaves up (7040 Hz) hits the default -2400c velocity filter
+    let (l_hi, r_hi) = sf2_render_note(font, 0u16, 0u16, 117i32, 95.0f32, 0.3f64, 0.0f64, 0.0f32, 1.0f32)?
+    let (l_lo, r_lo) = sf2_render_note(font, 0u16, 0u16, 117i32, 35.0f32, 0.3f64, 0.0f64, 0.0f32, 1.0f32)?
+    let (l_hi_low, r_hi_low) = sf2_render_note(font, 0u16, 0u16, 69i32, 95.0f32, 0.3f64, 0.0f64, 0.0f32, 1.0f32)?
+    let (l_lo_low, r_lo_low) = sf2_render_note(font, 0u16, 0u16, 69i32, 35.0f32, 0.3f64, 0.0f64, 0.0f32, 1.0f32)?
+    let rms_hi_7040 = tb_rms(r_hi, 2400u64, 12000u64) + tb_rms(l_hi, 2400u64, 12000u64)
+    let rms_lo_7040 = tb_rms(r_lo, 2400u64, 12000u64) + tb_rms(l_lo, 2400u64, 12000u64)
+    let rms_hi_440 = tb_rms(r_hi_low, 2400u64, 12000u64) + tb_rms(l_hi_low, 2400u64, 12000u64)
+    let rms_lo_440 = tb_rms(r_lo_low, 2400u64, 12000u64) + tb_rms(l_lo_low, 2400u64, 12000u64)
+    // High pitch drops extra relative to 440 Hz at lower velocity because the low-pass closes down.
+    let ratio_7040 = rms_lo_7040 / rms_hi_7040
+    let ratio_440 = rms_lo_440 / rms_hi_440
+    assert ratio_7040 < ratio_440 * 0.85
+}
+
+test "twenty broken SoundFont files are a Trouble" {
+    let good = tb_tiny_sf2()
+
+    let v0: Vec<u8> = []
+    assert sf2_bad(v0)
+
+    let v1 = good.clone(); v1[0] = 0u8
+    assert sf2_bad(v1)
+
+    let v2 = good.clone(); v2[8] = 0u8
+    assert sf2_bad(v2)
+
+    let v3 = good.clone(); v3[4] = 255u8
+    assert sf2_bad(v3)
+
+    let cut = good.view_of()[0..(good.len() / 2u64)].to_vec()
+    assert sf2_bad(cut)
+
+    let v4 = good.clone()
+    let p = tb_find(v4, "smpl")
+    v4[p] = 120u8
+    assert sf2_bad(v4)
+
+    let v5 = good.clone()
+    let p = tb_find(v5, "smpl")
+    v5[p + 4u64] = v5[p + 4u64] + 1u8
+    assert sf2_bad(v5)
+
+    let v6 = good.clone()
+    let p = tb_find(v6, "phdr")
+    v6[p + 4u64] = v6[p + 4u64] + 1u8
+    assert sf2_bad(v6)
+
+    let v7 = good.clone()
+    let p = tb_find(v7, "pbag")
+    v7[p + 4u64] = v7[p + 4u64] + 1u8
+    assert sf2_bad(v7)
+
+    let v8 = good.clone()
+    let p = tb_find(v8, "pgen")
+    v8[p + 4u64] = v8[p + 4u64] + 1u8
+    assert sf2_bad(v8)
+
+    let v9 = good.clone()
+    let p = tb_find(v9, "inst")
+    v9[p + 4u64] = v9[p + 4u64] + 1u8
+    assert sf2_bad(v9)
+
+    let v10 = good.clone()
+    let p = tb_find(v10, "ibag")
+    v10[p + 4u64] = v10[p + 4u64] + 1u8
+    assert sf2_bad(v10)
+
+    let v11 = good.clone()
+    let p = tb_find(v11, "igen")
+    v11[p + 4u64] = v11[p + 4u64] + 1u8
+    assert sf2_bad(v11)
+
+    let v12 = good.clone()
+    let p = tb_find(v12, "shdr")
+    v12[p + 4u64] = v12[p + 4u64] + 1u8
+    assert sf2_bad(v12)
+
+    let v13 = good.clone()
+    let p = tb_find(v13, "phdr")
+    v13[p + 8u64 + 24u64] = 200u8 // first preset bag index out of range
+    assert sf2_bad(v13)
+
+    let v14 = good.clone()
+    let p = tb_find(v14, "pgen")
+    v14[p + 8u64 + 6u64] = 99u8 // instrument generator index out of range
+    assert sf2_bad(v14)
+
+    let v15 = good.clone()
+    let p = tb_find(v15, "pbag")
+    v15[p + 8u64] = 200u8 // preset bag generator index out of range
+    assert sf2_bad(v15)
+
+    let v16 = good.clone()
+    let p = tb_find(v16, "igen")
+    v16[p + 8u64 + 10u64] = 99u8 // sampleID out of range
+    assert sf2_bad(v16)
+
+    let v17 = good.clone()
+    let p = tb_find(v17, "shdr")
+    v17[p + 8u64 + 24u64] = 255u8 // sample end past smpl
+    v17[p + 8u64 + 27u64] = 255u8
+    assert sf2_bad(v17)
+
+    let v18 = good.clone()
+    let p = tb_find(v18, "shdr")
+    v18[p + 8u64 + 36u64] = 0u8 // sample rate zero
+    v18[p + 8u64 + 37u64] = 0u8
+    assert sf2_bad(v18)
+
+    let v19 = good.clone()
+    let p = tb_find(v19, "shdr")
+    v19[p + 8u64 + 44u64] = 4u8 // left stereo sample with a bad link
+    v19[p + 8u64 + 43u64] = 1u8
+    assert sf2_bad(v19)
+
+    let v20 = good.clone()
+    let p = tb_find(v20, "inst")
+    v20[p + 8u64 + 22u64 + 20u64] = 99u8 // instrument bag index out of range
+    assert sf2_bad(v20)
+
+    let v21 = good.clone()
+    let p = tb_find(v21, "phdr")
+    v21[p + 8u64 + 24u64] = 3u8 // preset bag indices not monotonic
+    assert sf2_bad(v21)
+
+    let v22: Vec<u8> = good.view_of()[0..(good.len() - 1u64)].to_vec()
+    assert sf2_bad(v22)
+}
+
+test "soundfont voice strings, loudness calibration and a rendered mix" {
+    let r1 = sf2_voice_ref("sf2:band.sf2#8") ?? Sf2VoiceRef { path: "", bank: 0u16, program: 0u16 }
+    assert r1.path == "band.sf2" && r1.bank == 0 && r1.program == 8
+    let r2 = sf2_voice_ref("sf2:band.sf2#128:8") ?? Sf2VoiceRef { path: "", bank: 0u16, program: 0u16 }
+    assert r2.bank == 128 && r2.program == 8
+    assert sf2_voice_ref("sf2:band.sf2#999").is_none()
+    assert sf2_voice_ref("sf2:#8").is_none()
+
+    let font = sf2_open(tb_tiny_sf2())?
+    let (l, r) = sf2_render_note(font, 0u16, 0u16, 69i32, 80.0f32, 1.0f64, 0.0f64, 0.0f32, 1.0f32)?
+    let a = tb_rms(l, 0u64, 48000u64)
+    let b = tb_rms(r, 0u64, 48000u64)
+    let rms = ((a * a + b * b) * 0.5).sqrt()
+    let sc = sf2_voice_scale(font, 0u16, 0u16)?
+    assert (sc * rms - 0.11).abs() < 0.01
+
+    let song = parse("#! metre 4/4\n(tempo! 120)\nmidi-celesta \"t\":\n(quant 100) o4 a1")?
+    let mix = parse_mix(song, "{\"length_s\":1.0,\"parts\":{\"t\":{\"voice\":\"sf2:tiny.sf2#0\"}}}")?
+    sf2_attach(mut mix, "tiny.sf2", tb_tiny_sf2())?
+    let out = render(song, mix)?
+    let lr = tb_rms(out.samples, 0u64, 20000u64)
+    assert lr > 0.001
+    assert render(song, mix)?.samples == out.samples
+    let bad_mix = try {
+        let _ = parse_mix(song, "{\"parts\":{\"t\":{\"voice\":\"sf2:tiny.sf2#200\"}}}")?
+        false
+    } catch {
+        Trouble { .. } => true
+    }
+    assert bad_mix
+}

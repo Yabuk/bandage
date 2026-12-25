@@ -1,0 +1,183 @@
+namespace bandage
+
+// Parser tests: the subset, its timing, and the line and column of every refusal.
+
+fn tx_fails_at(text: str, want_line: u32, want_col: u32) -> bool {
+    try {
+        let _ = parse(text)?
+        false
+    } catch {
+        Trouble { line, column, .. } => line == want_line && column == want_col
+    }
+}
+
+fn tx_parse_ok(text: str) -> Song {
+    parse(text) ?? Song { parts: [], notes: [], tempo: [], metres: [], marks: [], chords: [] }
+}
+
+test "defaults: 120 tempo, 54 volume, 90 quantization, pan 50, octave 4" {
+    let s = tx_parse_ok("midi-celesta \"tune\":\nc4")
+    assert s.parts.len() == 1
+    assert s.notes.len() == 1
+    let n = s.notes[0]
+    assert n.midi == 60
+    assert n.volume == 54.0
+    assert n.pan == 50.0
+    assert n.at == 0.0
+    assert (n.length - 0.5).abs() < 1.0e-9
+    assert (n.sounds - 0.45).abs() < 1.0e-9
+    assert s.tempo.len() == 1
+    assert s.tempo[0].bpm == 120.0
+}
+
+test "notes, accidentals, octaves, lengths and ties" {
+    let s = tx_parse_ok("midi-celesta \"tune\":\no5 c4 d+8 e-4 f_2 g2. a1~4 b350ms > c2s")
+    assert s.notes.len() == 8
+    assert s.notes[0].midi == 72
+    assert s.notes[1].midi == 75
+    assert s.notes[2].midi == 75
+    assert s.notes[3].midi == 77
+    assert s.notes[4].midi == 79
+    assert s.notes[5].midi == 81
+    assert s.notes[6].midi == 83
+    assert s.notes[7].midi == 84
+    assert (s.notes[0].length - 0.5).abs() < 1.0e-9
+    assert (s.notes[1].length - 0.25).abs() < 1.0e-9
+    assert (s.notes[4].length - 1.5).abs() < 1.0e-9
+    assert (s.notes[5].length - 2.5).abs() < 1.0e-9
+    assert (s.notes[6].length - 0.35).abs() < 1.0e-9
+    assert (s.notes[7].length - 2.0).abs() < 1.0e-9
+    // c4=0, d+8=.5, e-4=.75, f_2=1.25, g2.=2.25, a1~4=3.75, b350ms=6.25, >c2s=6.6
+    assert (s.notes[3].at - 1.25).abs() < 1.0e-9
+    assert (s.notes[6].at - 6.25).abs() < 1.0e-9
+    assert (s.notes[7].at - 6.6).abs() < 1.0e-9
+}
+
+test "a chord starts every note together and advances by the shortest" {
+    let s = tx_parse_ok("midi-celesta \"tune\":\no4 c1/e1/g4 d4")
+    assert s.notes.len() == 4
+    for i in 0..3 { assert s.notes[i].at == 0.0 }
+    assert s.notes[0].midi == 60 && s.notes[1].midi == 64 && s.notes[2].midi == 67
+    assert (s.notes[0].length - 2.0).abs() < 1.0e-9
+    assert (s.notes[2].length - 0.5).abs() < 1.0e-9
+    assert (s.notes[3].at - 0.5).abs() < 1.0e-9
+}
+
+test "voices: V1 and V2 play together, V0 moves on after the longest" {
+    let s = tx_parse_ok("midi-celesta \"tune\":\nV1: c4 d4\nV2: e2\nV0: g4")
+    assert s.notes.len() == 4
+    assert s.notes[0].at == 0.0
+    assert s.notes[1].at == 0.0
+    assert (s.notes[2].at - 0.5).abs() < 1.0e-9
+    assert (s.notes[3].at - 1.0).abs() < 1.0e-9
+}
+
+test "variables, repeats, markers, attributes and metre" {
+    let text = "#! metre 4/4\n(tempo! 60)\ntheme = [c4 d4]\nmidi-celesta \"tune\":\n(vol 70) (quant 100) (pan 25) (transpose 2) (key-sig \"b-\")\n%start\n[theme]*2 |\n%turn\n(vol 40) b4\n@start e4"
+    let s = tx_parse_ok(text)
+    assert s.notes.len() == 6
+    assert s.notes[0].midi == 62 && s.notes[0].volume == 70.0 && s.notes[0].at == 0.0
+    assert s.notes[1].midi == 66 && s.notes[1].volume == 40.0 && s.notes[1].at == 0.0
+    assert s.notes[2].midi == 64 && s.notes[2].at == 1.0
+    assert s.notes[5].midi == 72 && s.notes[5].at == 4.0
+    assert s.notes[0].pan == 25.0
+    assert (s.notes[0].sounds - 1.0).abs() < 1.0e-9
+    assert s.marks.len() == 2
+    assert s.marks[0].name == "start" && s.marks[0].at == 0.0
+    assert s.marks[1].name == "turn" && (s.marks[1].at - 4.0).abs() < 1.0e-9
+    assert s.metres.len() == 1 && s.metres[0].beats == 4 && s.metres[0].unit == 4
+}
+
+test "parts with the same name continue where they stopped; tempo map is piecewise" {
+    let text = "midi-celesta \"a\":\nc4\nmidi-accordion \"b\":\no4 e4\n(vol 5) d4\na: d4\n(tempo! 240)\nb: f4"
+    let s = tx_parse_ok(text)
+    assert s.parts.len() == 2
+    assert s.parts[0].name == "a" && s.parts[1].name == "b"
+    assert s.notes[0].at == 0.0 && s.notes[0].midi == 60 && s.notes[0].part == 0
+    assert s.notes[1].at == 0.0 && s.notes[1].midi == 64 && s.notes[1].part == 1
+    assert (s.notes[2].at - 0.5).abs() < 1.0e-9 && s.notes[2].midi == 62 && s.notes[2].part == 0
+    assert (s.notes[3].at - 0.5).abs() < 1.0e-9 && s.notes[3].midi == 62 && s.notes[3].part == 1
+    assert s.notes[3].volume == 5.0
+    assert (s.notes[4].at - 1.0).abs() < 1.0e-9 && s.notes[4].midi == 65
+}
+
+test "chord symbols start at a marker, one bar each" {
+    let text = "#! metre 3/4\n#! chords theme: F | Bbm | C7\n(tempo! 120)\nmidi-celesta \"t\":\n%theme\nc2. d2. e2."
+    let s = tx_parse_ok(text)
+    assert s.notes.len() == 3
+    assert s.chords.len() == 3
+    assert s.chords[0].name == "F" && s.chords[0].at == 0.0
+    assert s.chords[1].name == "Bbm" && (s.chords[1].at - 1.5).abs() < 1.0e-9
+    assert s.chords[2].name == "C7" && (s.chords[2].at - 3.0).abs() < 1.0e-9
+}
+
+test "bar lines must stand at bar ends" {
+    let s = tx_parse_ok("#! metre 3/4\nmidi-celesta \"t\":\nc4 d4 e4 | f2. |")
+    assert s.notes.len() == 4
+    assert tx_fails_at("#! metre 3/4\nmidi-celesta \"t\":\nc4 d4 |", 3, 7)
+    assert tx_fails_at("#! metre 3/4\nmidi-celesta \"t\":\n%theme c4 |", 3, 11)
+}
+
+test "wrong input names its line and column" {
+    // unknown instrument
+    assert tx_fails_at("piano: c4", 1, 1)
+    // unknown attribute
+    assert tx_fails_at("midi-celesta \"t\": c4\n(foo 1)", 2, 2)
+    // bar too short
+    assert tx_fails_at("#! metre 3/4\nmidi-celesta:\nc4 d4 |", 3, 7)
+    // bad metre
+    assert tx_fails_at("#! metre x/4\nmidi-celesta: c4", 1, 1)
+    assert tx_fails_at("#! metre 0/4\nmidi-celesta: c4", 1, 1)
+    // unterminated string
+    assert tx_fails_at("midi-celesta:\n\"tune", 2, 1)
+    // bad directive and chord directives
+    assert tx_fails_at("#! tempo 5\nmidi-celesta: c4", 1, 1)
+    assert tx_fails_at("#! chords theme F\nmidi-celesta: c4", 1, 1)
+    assert tx_fails_at("#! chords nope: F\nmidi-celesta: c4", 1, 1)
+    // unbalanced brackets and parens
+    assert tx_fails_at("midi-celesta:\n[c4 d4", 2, 1)
+    assert tx_fails_at("midi-celesta:\n(tempo 120", 2, 1)
+    assert tx_fails_at("midi-celesta:\n)", 2, 1)
+    // markers
+    assert tx_fails_at("midi-celesta:\n%", 2, 1)
+    assert tx_fails_at("midi-celesta:\n@nope c4", 2, 2)
+    assert tx_fails_at("midi-celesta:\n%aa c4 %aa", 2, 9)
+    // notes
+    assert tx_fails_at("midi-celesta:\nz4", 2, 1)
+    assert tx_fails_at("midi-celesta:\no10 c4", 2, 5)
+    assert tx_fails_at("midi-celesta:\nc4z", 2, 1)
+    assert tx_fails_at("midi-celesta:\nc0", 2, 1)
+    assert tx_fails_at("midi-celesta:\nc_+4", 2, 1)
+    assert tx_fails_at("midi-celesta: o99 c4", 1, 15)
+    assert tx_fails_at("midi-celesta: c4 ; d4", 1, 18)
+    assert tx_fails_at("midi-celesta:\nc4/", 2, 1)
+    // attributes
+    assert tx_fails_at("midi-celesta:\n(vol 150) c4", 2, 6)
+    assert tx_fails_at("midi-celesta:\n(tempo! abc)", 2, 9)
+    assert tx_fails_at("midi-celesta:\n(key-sig 5) c4", 2, 10)
+    // variables and repeats
+    assert tx_fails_at("aa = [c4]\naa = [d4]\nmidi-celesta: aa", 2, 1)
+    assert tx_fails_at("midi-celesta:\naa", 2, 1)
+    assert tx_fails_at("midi-celesta:\n[c4]*0", 2, 6)
+    // voices and top level
+    assert tx_fails_at("midi-celesta:\nV0: c4", 2, 1)
+    assert tx_fails_at("|", 1, 1)
+    assert tx_fails_at("c4", 1, 1)
+    // more than 15 parts
+    let many = ""
+    for i in 0..16 { many.push("midi-celesta \"p$i\": c4\n") }
+    assert tx_fails_at(many, 16, 1)
+}
+
+test "the same text parses to the same song" {
+    let text = "#! metre 4/4\n(tempo! 96)\nmidi-celesta \"a\":\n(vol 40) c4 d8 e r4\nmidi-percussion \"p\":\no-1 c8 r8 c8 r8"
+    let a = tx_parse_ok(text)
+    let b = tx_parse_ok(text)
+    assert a.notes.len() == b.notes.len()
+    for i in 0..a.notes.len() {
+        assert a.notes[i].midi == b.notes[i].midi
+        assert a.notes[i].at == b.notes[i].at
+        assert a.notes[i].length == b.notes[i].length
+        assert a.notes[i].part == b.notes[i].part
+    }
+}

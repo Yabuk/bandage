@@ -1,0 +1,15 @@
+namespace bandage
+
+// The piano roll is an SVG with one rectangle for every note.
+
+test "roll draws every note and is deterministic" {
+    let s = parse("#! metre 4/4\nmidi-celesta \"t\":\no4 c4 d4\n(vol 40) e2")?
+    let svg = roll(s)
+    assert svg.starts_with("<svg ")
+    assert svg.ends_with("</svg>\n")
+    assert svg.split("<rect class=\"note\"").len() == s.notes.len() + 1
+    assert svg.contains("C4") && svg.contains("D4")
+    assert roll(s) == svg
+    let empty = parse("midi-celesta \"t\": r4")?
+    assert roll(empty).contains("<svg ")
+}

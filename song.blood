@@ -1,0 +1,139 @@
+namespace bandage
+
+// What a tune is made of. Seconds from the start, notes as MIDI numbers.
+
+pub struct Trouble {
+    pub line: u32
+    pub column: u32
+    pub message: str
+}
+
+pub fn trouble(line: u32, column: u32, move message: str) -> Trouble {
+    Trouble { line, column, message }
+}
+
+pub fn trouble_text(t: Trouble) -> str {
+    "line ${t.line}:${t.column}: ${t.message}"
+}
+
+pub struct Part {
+    pub name: str
+    pub instrument: str
+    pub program: u32
+    pub percussion: bool
+    pub volume: f32
+    pub pan: f32
+}
+
+@derive(Copy)
+pub struct Note {
+    pub part: u32
+    pub at: f64
+    pub length: f64
+    pub sounds: f64
+    pub midi: i32
+    pub volume: f32
+    pub pan: f32
+    pub line: u32
+}
+
+@derive(Copy)
+pub struct Tempo {
+    pub at: f64
+    pub bpm: f64
+}
+
+@derive(Copy)
+pub struct Metre {
+    pub at: f64
+    pub beats: u32
+    pub unit: u32
+}
+
+pub struct Mark {
+    pub name: str
+    pub at: f64
+    pub part: u32
+}
+
+pub struct Symbol {
+    pub at: f64
+    pub length: f64
+    pub name: str
+}
+
+pub struct Song {
+    pub parts: Vec<Part>
+    pub notes: Vec<Note>
+    pub tempo: Vec<Tempo>
+    pub metres: Vec<Metre>
+    pub marks: Vec<Mark>
+    pub chords: Vec<Symbol>
+}
+
+@derive(Copy, Eq)
+pub enum RemarkKind { Wrong, Ask, Note }
+
+pub struct Remark {
+    pub line: u32
+    pub bar: u32
+    pub kind: RemarkKind
+    pub message: str
+}
+
+pub fn remark_kind_name(k: RemarkKind) -> str {
+    match k {
+        .Wrong => "wrong",
+        .Ask => "ask",
+        .Note => "note",
+    }
+}
+
+pub fn sort_notes(mut notes: Vec<Note>) {
+    let i: u64 = 1
+    while i < notes.len() {
+        let x = notes[i]
+        let j: u64 = i
+        let open = true
+        while j > 0 && open {
+            let before = notes[j - 1]
+            if before.at < x.at || (before.at == x.at && (before.part < x.part || (before.part == x.part && before.midi <= x.midi))) {
+                break
+            }
+            notes[j] = before
+            j -= 1
+        }
+        notes[j] = x
+        i += 1
+    }
+}
+
+pub fn part_index(parts: Vec<Part>, name: str) -> Option<u32> {
+    let i: u64 = 0
+    let found: Option<u32> = .None
+    for p in parts {
+        if p.name == name && found is .None { found = .Some(i.to_u32()) }
+        i += 1
+    }
+    found
+}
+
+pub fn note_names() -> [str; 12] {
+    ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+}
+
+/// Note name and octave, C4 = 60.
+pub fn note_name(midi: i32) -> str {
+    let names = note_names()
+    let class = ((midi % 12) + 12) % 12
+    let octave = midi / 12 - 1
+    if midi % 12 < 0 { "${names[class.to_u64()]}${octave - 1}" } else { "${names[class.to_u64()]}$octave" }
+}
+
+pub fn mark_at(song: Song, name: str) -> Option<f64> {
+    let found: Option<f64> = .None
+    for m in song.marks {
+        if m.name == name && found is .None { found = .Some(m.at) }
+    }
+    found
+}

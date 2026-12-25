@@ -1,0 +1,52 @@
+namespace bandage
+
+// Measuring a WAV: pitch, loudness, clicks, silence and levels.
+
+test "listen accepts a good render and reports its parts and bars" {
+    let song = parse("#! metre 4/4\n(tempo! 120)\nmidi-celesta \"tune\":\n%theme\no4 c4 d4 e4 f4")?
+    let buf = render(song, Mix.default())?
+    let r = listen(song, buf)
+    assert r.notes == 4
+    assert r.buried == 0
+    assert r.clicks == 0
+    assert r.unexplained.is_empty()
+    assert (r.lufs + 16.0).abs() < 0.5
+    assert r.peak_db < -1.5
+    assert !r.levels.is_empty()
+    assert r.levels[0].part == "tune"
+}
+
+test "a note at the wrong pitch is buried" {
+    let right = parse("midi-celesta \"t\":\no4 c1")?
+    let wrong = parse("midi-celesta \"t\":\no4 c+1")?
+    let buf = render(wrong, Mix.default())?
+    let r = listen(right, buf)
+    assert r.buried >= 1
+    assert r.buried_parts.len() >= 1
+}
+
+test "a jump over half is a click and a hole in a sounding note is unexplained silence" {
+    let song = parse("midi-celesta \"t\":\no4 c1")?
+    let buf = render(song, Mix.default())?
+    let bad = buf.samples.clone()
+    bad[200] = 0.9
+    let wav = audio.Buffer { sample_rate: buf.sample_rate, samples: bad }
+    let rc = listen(song, wav)
+    assert rc.clicks >= 1
+
+    let hole = buf.samples.clone()
+    for i in 4800u64 * 2u64..90000u64 * 2u64 { hole[i] = 0.0 }
+    let wav2 = audio.Buffer { sample_rate: buf.sample_rate, samples: hole }
+    let rs = listen(song, wav2)
+    assert rs.unexplained.len() == 1
+    assert (rs.unexplained[0].0 - 0.1).abs() < 0.02
+    assert (rs.unexplained[0].1 - 1.875).abs() < 0.02
+}
+
+test "a rest longer than a second is explained silence" {
+    let song = parse("midi-celesta \"t\":\nc4 r1 c4")?
+    let buf = render(song, Mix.default())?
+    let r = listen(song, buf)
+    // the rest is two seconds, but no note sounds there
+    assert r.unexplained.is_empty()
+}

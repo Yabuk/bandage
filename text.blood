@@ -1,0 +1,1094 @@
+namespace bandage
+
+// Reading a strict slice of Alda 2, plus #! metre and #! chords comments.
+
+@derive(Copy, Eq)
+enum TokKind { Word, Str, Sym, Dir }
+
+@derive(Copy)
+struct Tok {
+    kind: TokKind
+    start: u64
+    end: u64
+    line: u32
+    col: u32
+}
+
+@derive(Copy)
+enum Len { Beats(f64), Secs(f64) }
+
+@derive(Copy)
+struct RawNote {
+    part: u32
+    at: f64
+    len: Len
+    quant: f64
+    midi: i32
+    volume: f32
+    pan: f32
+    line: u32
+}
+
+@derive(Copy)
+struct TempPt { beat: f64, bpm: f64 }
+
+@derive(Copy)
+struct RawMetre { beat: f64, beats: u32, unit: u32, line: u32, col: u32 }
+
+struct TempMark { name: str, beat: f64, part: u32, line: u32, col: u32 }
+
+@derive(Copy)
+struct BarCheck { beat: f64, origin: f64, line: u32, col: u32 }
+
+struct TempChord { marker: str, symbols: Vec<str>, line: u32, col: u32 }
+
+struct VarDef { name: str, toks: Vec<Tok> }
+
+struct RunPart {
+    info: Part
+    cursor: f64
+    octave: i32
+    duration: Len
+    volume: f32
+    quant: f64
+    pan: f32
+    transpose: i32
+    keysig: [i32; 7]
+    bar_origin: f64
+    voicing: bool
+    voice_start: f64
+    voice_max: f64
+}
+
+struct Parser {
+    src: str
+    toks: Vec<Tok>
+    pos: u64
+    parts: Vec<RunPart>
+    notes: Vec<RawNote>
+    tempo_pts: Vec<TempPt>
+    metres: Vec<RawMetre>
+    marks: Vec<TempMark>
+    bar_checks: Vec<BarCheck>
+    chords_raw: Vec<TempChord>
+    vars: Vec<VarDef>
+    cur_part: Option<u32>
+    global_keysig: [i32; 7]
+    global_volume: f32
+    global_quant: f64
+    global_pan: f32
+    global_transpose: i32
+}
+
+@derive(Copy)
+struct NoteAtom {
+    rest: bool
+    midi: i32
+    len: Len
+}
+
+fn tx_trouble(line: u32, col: u32, move msg: str) -> Trouble fails { Trouble } {
+    fail trouble(line, col, msg)
+}
+
+fn tx_is_digit(b: u8) -> bool { b >= 48u8 && b <= 57u8 }
+
+fn tx_text(p: Parser, t: Tok) -> str { p.src[t.start..t.end].clone() }
+
+fn tx_lex(move src: str) -> Vec<Tok> fails { Trouble } {
+    let out: Vec<Tok> = []
+    let n = src.len()
+    let i: u64 = 0
+    let line: u32 = 1
+    let col: u32 = 1
+    let only_space = true
+    while i < n {
+        let b = src.byte(i)
+        if b == 32u8 || b == 9u8 || b == 13u8 {
+            i += 1
+            col += 1
+        } else if b == 10u8 {
+            i += 1
+            line += 1
+            col = 1
+            only_space = true
+        } else if b == 35u8 {
+            // # comment, or #! directive when it opens the line
+            if only_space && i + 1 < n && src.byte(i + 1) == 33u8 {
+                let start_line = line
+                let start_col = col
+                let a = i + 2
+                let mut_skip = a
+                while mut_skip < n && src.byte(mut_skip) != 10u8 { mut_skip += 1 }
+                let e = mut_skip
+                while e > a && (src.byte(e - 1) == 13u8 || src.byte(e - 1) == 32u8 || src.byte(e - 1) == 9u8) { e -= 1 }
+                let mut_s = a
+                while mut_s < e && (src.byte(mut_s) == 32u8 || src.byte(mut_s) == 9u8) { mut_s += 1 }
+                out.push(Tok { kind: .Dir, start: mut_s, end: e, line: start_line, col: start_col })
+                col += (mut_skip - i).to_u32()
+                i = mut_skip
+                only_space = false
+            } else {
+                while i < n && src.byte(i) != 10u8 { i += 1; col += 1 }
+            }
+        } else if b == 34u8 {
+            // String
+            let start_line = line
+            let start_col = col
+            i += 1
+            col += 1
+            let a = i
+            while i < n && src.byte(i) != 34u8 && src.byte(i) != 10u8 { i += 1; col += 1 }
+            if i >= n || src.byte(i) != 34u8 {
+                fail trouble(start_line, start_col, "unterminated string")
+            }
+            let e = i
+            i += 1
+            col += 1
+            out.push(Tok { kind: .Str, start: a, end: e, line: start_line, col: start_col })
+            only_space = false
+        } else if b == 58u8 || b == 91u8 || b == 93u8 || b == 47u8 || b == 42u8 || b == 37u8 || b == 64u8 || b == 61u8 || b == 124u8 || b == 40u8 || b == 41u8 || b == 60u8 || b == 62u8 {
+            out.push(Tok { kind: .Sym, start: i, end: i + 1, line, col })
+            i += 1
+            col += 1
+            only_space = false
+        } else {
+            let start_line = line
+            let start_col = col
+            let a = i
+            while i < n {
+                let c = src.byte(i)
+                if c == 32u8 || c == 9u8 || c == 13u8 || c == 10u8 || c == 35u8 || c == 34u8 || c == 58u8 || c == 91u8 || c == 93u8 || c == 47u8 || c == 42u8 || c == 37u8 || c == 64u8 || c == 61u8 || c == 124u8 || c == 40u8 || c == 41u8 || c == 60u8 || c == 62u8 {
+                    break
+                }
+                i += 1
+                col += 1
+            }
+            if i == a {
+                fail trouble(line, col, "unexpected character")
+            }
+            out.push(Tok { kind: .Word, start: a, end: i, line: start_line, col: start_col })
+            only_space = false
+        }
+    }
+    out
+}
+
+fn tx_bpm_at(pts: Vec<TempPt>, beat: f64) -> f64 {
+    let bpm: f64 = 120.0
+    let best: f64 = -1.0e30
+    let best_seq: u64 = 0
+    let seq: u64 = 0
+    for pt in pts {
+        if pt.beat <= beat + 1.0e-9 {
+            if pt.beat > best + 1.0e-9 || (pt.beat >= best - 1.0e-9 && seq >= best_seq) {
+                bpm = pt.bpm
+                best = pt.beat
+                best_seq = seq
+            }
+        }
+        seq += 1
+    }
+    bpm
+}
+
+fn tx_secs_to_beats(p: Parser, beat: f64, secs: f64) -> f64 {
+    secs * tx_bpm_at(p.tempo_pts, beat) / 60.0
+}
+
+fn tx_len_beats_at(p: Parser, beat: f64, l: Len) -> f64 {
+    match l {
+        .Beats(b) => b,
+        .Secs(s) => tx_secs_to_beats(p, beat, s),
+    }
+}
+
+fn tx_cur_beat(p: Parser) -> f64 {
+    if p.cur_part is .Some(ix) { p.parts[ix].cursor } else { 0.0 }
+}
+
+fn tx_advance(mut p: Parser, beat: f64, l: Len) {
+    let b = beat + tx_len_beats_at(p, beat, l)
+    if p.cur_part is .Some(ix) { p.parts[ix].cursor = b }
+}
+
+fn tx_push_note(mut p: Parser, rest: bool, midi: i32, l: Len, at: f64, line: u32) {
+    if rest { return }
+    if p.cur_part is .Some(ix) {
+        let rp = p.parts[ix]
+        p.notes.push(RawNote {
+            part: ix
+            at
+            len: l
+            quant: rp.quant
+            midi
+            volume: rp.volume
+            pan: rp.pan
+            line
+        })
+    }
+}
+
+fn tx_parse_number(s: str, line: u32, col: u32) -> f64 fails { Trouble } {
+    let v: f64 = 0.0
+    let ok = false
+    try {
+        v = std.num.parse_f64(s)?
+        ok = true
+    } catch {
+        std.Malformed { .. } => ok = false
+    }
+    if !ok { fail trouble(line, col, "\"$s\" is not a number") }
+    v
+}
+
+fn tx_parse_int(s: str, line: u32, col: u32) -> i64 fails { Trouble } {
+    let v: i64 = 0
+    let ok = false
+    try {
+        v = std.num.parse_i64(s)?
+        ok = true
+    } catch {
+        std.Malformed { .. } | std.Overflow { .. } => ok = false
+    }
+    if !ok { fail trouble(line, col, "\"$s\" is not a whole number") }
+    v
+}
+
+fn tx_parse_u64(s: str, line: u32, col: u32) -> u64 fails { Trouble } {
+    let v: u64 = 0
+    let ok = false
+    try {
+        v = std.num.parse_u64(s)?
+        ok = true
+    } catch {
+        std.Malformed { .. } | std.Overflow { .. } => ok = false
+    }
+    if !ok { fail trouble(line, col, "\"$s\" is not a whole number") }
+    v
+}
+
+/// One duration: 4, 2., 350ms, 2s, or tied with ~ mixed with beats.
+fn tx_parse_len(mut p: Parser, s: str, line: u32, col: u32) -> Len fails { Trouble } {
+    if s.is_empty() { fail trouble(line, col, "expected a note length") }
+    let parts = s.split("~")
+    let total_beats: f64 = 0.0
+    let total_secs: f64 = 0.0
+    let any_secs = false
+    let at_beat = tx_cur_beat(p)
+    let bpm = tx_bpm_at(p.tempo_pts, at_beat)
+    for part in parts {
+        if part.is_empty() { fail trouble(line, col, "empty part in a tied length") }
+        let n = part.len()
+        let i: u64 = 0
+        let mut_digits = i
+        while mut_digits < n && tx_is_digit(part.byte(mut_digits)) { mut_digits += 1 }
+        if mut_digits == 0 { fail trouble(line, col, "\"$part\" is not a note length") }
+        let mut_j = mut_digits
+        if mut_j + 1 < n && part.byte(mut_j) == 46u8 && tx_is_digit(part.byte(mut_j + 1)) {
+            mut_j += 1
+            while mut_j < n && tx_is_digit(part.byte(mut_j)) { mut_j += 1 }
+        }
+        let num_text = part[0..mut_j]
+        let num = tx_parse_number(num_text, line, col)?
+        if num <= 0.0 { fail trouble(line, col, "a note length must be positive") }
+        let mut_dots: u64 = 0
+        while mut_j < n && part.byte(mut_j) == 46u8 {
+            mut_dots += 1
+            mut_j += 1
+        }
+        let suffix = part[mut_j..n]
+        let dot_factor = 2.0 - 1.0 / (2.0f64.pow(mut_dots.to_f64()))
+        if suffix == "ms" {
+            let secs = num / 1000.0
+            // dotted milliseconds are uncommon but harmless: apply the dots
+            total_secs += secs * if mut_dots > 0 { dot_factor } else { 1.0 }
+            any_secs = true
+        } else if suffix == "s" {
+            let secs = num
+            total_secs += secs * if mut_dots > 0 { dot_factor } else { 1.0 }
+            any_secs = true
+        } else if suffix.is_empty() {
+            let beats = 4.0 / num * dot_factor
+            total_beats += beats
+        } else {
+            fail trouble(line, col, "unknown length \"$part\"")
+        }
+    }
+    if any_secs {
+        let secs = total_secs + total_beats * 60.0 / bpm
+        .Secs(secs)
+    } else {
+        .Beats(total_beats)
+    }
+}
+
+fn tx_letter_index(ch: u8) -> i32 {
+    if ch == 99u8 { 0 } else if ch == 100u8 { 1 } else if ch == 101u8 { 2 } else if ch == 102u8 { 3 } else if ch == 103u8 { 4 } else if ch == 97u8 { 5 } else if ch == 98u8 { 6 } else { -1 }
+}
+
+fn tx_letter_pc(ix: i32) -> i32 {
+    if ix == 0 { 0 } else if ix == 1 { 2 } else if ix == 2 { 4 } else if ix == 3 { 5 } else if ix == 4 { 7 } else if ix == 5 { 9 } else { 11 }
+}
+
+fn tx_parse_keysig(s: str) -> [i32; 7] {
+    let out: [i32; 7] = [0i32, 0, 0, 0, 0, 0, 0]
+    for word in s.split(" ") {
+        if word.is_empty() { continue }
+        let ch = word.byte(0)
+        let ix = tx_letter_index(ch)
+        if ix < 0 { continue }
+        let acc = 0
+        let k: u64 = 1
+        while k < word.len() {
+            let b = word.byte(k)
+            if b == 43u8 { acc += 1i32 } else if b == 45u8 { acc -= 1i32 } else if b == 95u8 { acc = 0i32 }
+            k += 1
+        }
+        out[ix.to_u64()] = acc
+    }
+    out
+}
+
+fn tx_note_atom(mut p: Parser, text: str, line: u32, col: u32) -> NoteAtom fails { Trouble } {
+    if text.is_empty() { fail trouble(line, col, "empty note") }
+    let first = text.byte(0)
+    let ix = p.cur_part ?? 0
+    let i: u64 = 0
+    if first == 114u8 {
+        // rest
+        i = 1
+        if i < text.len() && (text.byte(i) == 43u8 || text.byte(i) == 45u8 || text.byte(i) == 95u8) {
+            fail trouble(line, col, "a rest has no accidentals")
+        }
+        let l = if i >= text.len() { p.parts[ix].duration } else { tx_parse_len(mut p, text[i..text.len()], line, col)? }
+        if i < text.len() { p.parts[ix].duration = l }
+        return NoteAtom { rest: true, midi: 0, len: l }
+    }
+    let letter = tx_letter_index(first)
+    if letter < 0 { fail trouble(line, col, "\"$text\" is not a note or rest") }
+    i = 1
+    let explicit = false
+    let acc: i32 = 0
+    let mut_plus: i32 = 0
+    let mut_minus: i32 = 0
+    let mut_natural = false
+    while i < text.len() {
+        let b = text.byte(i)
+        if b == 43u8 { mut_plus += 1; explicit = true; i += 1 }
+        else if b == 45u8 { mut_minus += 1; explicit = true; i += 1 }
+        else if b == 95u8 { mut_natural = true; explicit = true; i += 1 }
+        else { break }
+    }
+    if mut_natural {
+        if mut_plus > 0 || mut_minus > 0 { fail trouble(line, col, "a note cannot be both natural and sharp or flat") }
+        acc = 0
+    } else if explicit {
+        acc = mut_plus - mut_minus
+    } else {
+        acc = p.parts[ix].keysig[letter.to_u64()]
+    }
+    let octave = p.parts[ix].octave
+    let midi = (octave + 1) * 12 + tx_letter_pc(letter) + acc + p.parts[ix].transpose
+    if midi < 0 || midi > 127 { fail trouble(line, col, "note ${midi} is outside MIDI 0..127") }
+    let l = if i >= text.len() { p.parts[ix].duration } else { tx_parse_len(mut p, text[i..text.len()], line, col)? }
+    if i < text.len() { p.parts[ix].duration = l }
+    NoteAtom { rest: false, midi, len: l }
+}
+
+fn tx_inst(name: str) -> Option<(u32, bool)> {
+    if name == "midi-celesta" || name == "celesta" || name == "celeste" || name == "midi-celeste" { return .Some((8u32, false)) }
+    if name == "midi-music-box" || name == "music-box" { return .Some((10u32, false)) }
+    if name == "midi-xylophone" || name == "xylophone" { return .Some((13u32, false)) }
+    if name == "midi-reed-organ" || name == "reed-organ" { return .Some((20u32, false)) }
+    if name == "midi-accordion" || name == "accordion" { return .Some((21u32, false)) }
+    if name == "midi-contrabass" || name == "contrabass" || name == "double-bass" || name == "string-bass" || name == "arco-bass" || name == "midi-string-bass" || name == "midi-arco-bass" || name == "midi-double-bass" { return .Some((43u32, false)) }
+    if name == "midi-acoustic-bass" || name == "acoustic-bass" || name == "upright-bass" { return .Some((32u32, false)) }
+    if name == "midi-violin" || name == "violin" { return .Some((40u32, false)) }
+    if name == "midi-pizzicato-strings" || name == "pizzicato-strings" { return .Some((45u32, false)) }
+    if name == "midi-harp" || name == "harp" || name == "orchestral-harp" { return .Some((46u32, false)) }
+    if name == "midi-oboe" || name == "oboe" { return .Some((68u32, false)) }
+    if name == "midi-clarinet" || name == "clarinet" { return .Some((71u32, false)) }
+    if name == "midi-percussion" || name == "percussion" { return .Some((0u32, true)) }
+    .None
+}
+
+fn tx_find_part(p: Parser, name: str) -> Option<u32> {
+    let i: u64 = 0
+    let found: Option<u32> = .None
+    for rp in p.parts {
+        if rp.info.name == name && found is .None { found = .Some(i.to_u32()) }
+        i += 1
+    }
+    found
+}
+
+fn tx_switch_part(mut p: Parser, instrument: str, alias: Option<str>, line: u32, col: u32) -> u64 fails { Trouble } {
+    // finish any open voice group on the previous part
+    if p.cur_part is .Some(old) {
+        if p.parts[old].voicing {
+            if p.parts[old].cursor > p.parts[old].voice_max { p.parts[old].voice_max = p.parts[old].cursor }
+            p.parts[old].cursor = p.parts[old].voice_max
+            p.parts[old].voicing = false
+        }
+    }
+    let name = match alias {
+        .Some(a) => a.clone(),
+        .None => instrument.clone(),
+    }
+    if tx_find_part(p, name) is .Some(ix) {
+        // The same name goes on where it stopped.
+        if p.parts[ix].info.instrument != instrument {
+            fail trouble(line, col, "part \"$name\" is a different instrument")
+        }
+        p.cur_part = .Some(ix)
+        return ix.to_u64()
+    }
+    let info = tx_inst(instrument)
+    if info is .None { fail trouble(line, col, "unknown instrument \"$instrument\"") }
+    if p.parts.len() >= 15 { fail trouble(line, col, "more than 15 parts") }
+    let (program, perc) = info ?? (0u32, false)
+    let ix = p.parts.len()
+    p.parts.push(RunPart {
+        info: Part {
+            name: match alias { .Some(a) => a.clone(), .None => instrument.clone() }
+            instrument: instrument.clone()
+            program
+            percussion: perc
+            volume: p.global_volume
+            pan: p.global_pan
+        }
+        cursor: 0.0
+        octave: 4
+        duration: .Beats(1.0)
+        volume: p.global_volume
+        quant: p.global_quant
+        pan: p.global_pan
+        transpose: p.global_transpose
+        keysig: p.global_keysig
+        bar_origin: 0.0
+        voicing: false
+        voice_start: 0.0
+        voice_max: 0.0
+    })
+    p.cur_part = .Some(ix.to_u32())
+    ix
+}
+
+
+fn tx_handle_directive(mut p: Parser, tok: Tok, beat: f64) -> () fails { Trouble } {
+    let text = tx_text(p, tok).trim()
+    if text.starts_with("metre") {
+        let rest = text[5..text.len()].trim()
+        if rest.is_empty() { fail trouble(tok.line, tok.col, "metre needs a fraction like 3/4") }
+        let slash: Option<u64> = .None
+        let k: u64 = 0
+        while k < rest.len() {
+            if rest.byte(k) == 47u8 { slash = .Some(k); break }
+            k += 1
+        }
+        if slash is .None { fail trouble(tok.line, tok.col, "metre needs a fraction like 3/4") }
+        let at = slash ?? 0
+        let a = rest[0..at].trim()
+        let b = rest[at + 1..rest.len()].trim()
+        let beats = tx_parse_u64(a, tok.line, tok.col)?
+        let unit = tx_parse_u64(b, tok.line, tok.col)?
+        if beats == 0 || unit == 0 { fail trouble(tok.line, tok.col, "metre must be positive") }
+        p.metres.push(RawMetre { beat, beats: beats.to_u32(), unit: unit.to_u32(), line: tok.line, col: tok.col })
+    } else if text.starts_with("chords") {
+        let rest = text[6..text.len()].trim()
+        let colon: Option<u64> = .None
+        let k: u64 = 0
+        while k < rest.len() {
+            if rest.byte(k) == 58u8 { colon = .Some(k); break }
+            k += 1
+        }
+        if colon is .None { fail trouble(tok.line, tok.col, "chords needs a marker name and a colon") }
+        let at = colon ?? 0
+        let name = rest[0..at].trim()
+        if name.is_empty() { fail trouble(tok.line, tok.col, "chords needs a marker name") }
+        let body = rest[at + 1..rest.len()].clone()
+        let symbols: Vec<str> = []
+        for part in body.split("|") {
+            let s = part.trim()
+            if !s.is_empty() { symbols.push(s.clone()) }
+        }
+        if symbols.is_empty() { fail trouble(tok.line, tok.col, "chords needs at least one chord") }
+        p.chords_raw.push(TempChord { marker: name.clone(), symbols, line: tok.line, col: tok.col })
+    } else {
+        fail trouble(tok.line, tok.col, "unknown #! directive")
+    }
+}
+
+fn tx_parse_attribute(mut p: Parser, attr_toks: Vec<Tok>, line: u32, col: u32) -> () fails { Trouble } {
+    if attr_toks.is_empty() { fail trouble(line, col, "empty attribute") }
+    let name_tok = attr_toks[0]
+    let name = tx_text(p, name_tok)
+    if attr_toks.len() < 2 { fail trouble(name_tok.line, name_tok.col, "attribute $name needs a value") }
+    let val_tok = attr_toks[1]
+    if attr_toks.len() > 2 { fail trouble(attr_toks[2].line, attr_toks[2].col, "too many values for $name") }
+    if name == "tempo" || name == "tempo!" {
+        if val_tok.kind != .Word { fail trouble(val_tok.line, val_tok.col, "tempo needs a number") }
+        let bpm = tx_parse_number(tx_text(p, val_tok), val_tok.line, val_tok.col)?
+        if bpm <= 0.0 { fail trouble(val_tok.line, val_tok.col, "tempo must be positive") }
+        p.tempo_pts.push(TempPt { beat: tx_cur_beat(p), bpm })
+    } else if name == "vol" || name == "quant" || name == "pan" || name == "transpose" {
+        let v: f64 = 0.0
+        if name == "transpose" {
+            if val_tok.kind != .Word { fail trouble(val_tok.line, val_tok.col, "transpose needs a whole number") }
+            v = tx_parse_int(tx_text(p, val_tok), val_tok.line, val_tok.col)?.to_f64()
+        } else {
+            if val_tok.kind != .Word { fail trouble(val_tok.line, val_tok.col, "$name needs a number") }
+            v = tx_parse_number(tx_text(p, val_tok), val_tok.line, val_tok.col)?
+            if v < 0.0 || v > 100.0 { fail trouble(val_tok.line, val_tok.col, "$name must be between 0 and 100") }
+        }
+        if p.cur_part is .Some(ix) {
+            if name == "vol" { p.parts[ix].volume = v.to_f32(); p.parts[ix].info.volume = v.to_f32() }
+            else if name == "quant" { p.parts[ix].quant = v }
+            else if name == "pan" { p.parts[ix].pan = v.to_f32(); p.parts[ix].info.pan = v.to_f32() }
+            else { p.parts[ix].transpose = v.to_i32() }
+        } else {
+            if name == "vol" { p.global_volume = v.to_f32() }
+            else if name == "quant" { p.global_quant = v }
+            else if name == "pan" { p.global_pan = v.to_f32() }
+            else { p.global_transpose = v.to_i32() }
+        }
+    } else if name == "key-sig" || name == "key-sig!" {
+        if val_tok.kind != .Str { fail trouble(val_tok.line, val_tok.col, "key-sig needs a string") }
+        let ks = tx_parse_keysig(tx_text(p, val_tok))
+        if name == "key-sig!" {
+            p.global_keysig = ks
+            for i in 0..p.parts.len() { p.parts[i].keysig = ks }
+        } else if p.cur_part is .Some(ix) {
+            p.parts[ix].keysig = ks
+        } else {
+            p.global_keysig = ks
+        }
+    } else {
+        fail trouble(name_tok.line, name_tok.col, "unknown attribute \"$name\"")
+    }
+}
+
+fn tx_find_var(p: Parser, name: str) -> Option<Vec<Tok>> {
+    for v in p.vars {
+        if v.name == name { return .Some(v.toks.clone()) }
+    }
+    .None
+}
+
+fn tx_is_word(t: Tok, p: Parser, want: str) -> bool {
+    if t.kind != .Word { return false }
+    tx_text(p, t) == want
+}
+
+fn tx_is_sym(t: Tok, p: Parser, b: u8) -> bool {
+    t.kind == .Sym && p.src.byte(t.start) == b
+}
+
+fn tx_voice_number(s: str) -> Option<u64> {
+    if s.len() < 2 { return .None }
+    if s.byte(0) != 86u8 { return .None }
+    let i: u64 = 1
+    let v: u64 = 0
+    while i < s.len() {
+        let b = s.byte(i)
+        if !tx_is_digit(b) { return .None }
+        v = v * 10 + (b - 48u8).to_u64()
+        i += 1
+    }
+    .Some(v)
+}
+
+fn tx_is_header(toks: Vec<Tok>, i: u64, p: Parser) -> bool {
+    if i >= toks.len() { return false }
+    let t = toks[i]
+    if t.kind != .Word { return false }
+    let word = tx_text(p, t)
+    if tx_voice_number(word) is .Some(_) && i + 1 < toks.len() && tx_is_sym(toks[i + 1], p, 58u8) { return false }
+    if i + 1 < toks.len() && tx_is_sym(toks[i + 1], p, 58u8) { return true }
+    if i + 2 < toks.len() && toks[i + 1].kind == .Str && tx_is_sym(toks[i + 2], p, 58u8) { return true }
+    false
+}
+
+fn tx_match_close(toks: Vec<Tok>, open: u64, p: Parser) -> u64 fails { Trouble } {
+    let depth: u64 = 1
+    let j = open + 1
+    while j < toks.len() {
+        if tx_is_sym(toks[j], p, 91u8) { depth += 1 }
+        else if tx_is_sym(toks[j], p, 93u8) {
+            depth -= 1
+            if depth == 0 { return j }
+        }
+        j += 1
+    }
+    let t = toks[open]
+    fail trouble(t.line, t.col, "missing ]")
+}
+
+fn tx_parse_repeat(p: Parser, toks: Vec<Tok>, i: u64) -> (u64, u64) fails { Trouble } {
+    if i >= toks.len() || !tx_is_sym(toks[i], p, 42u8) { return (1, i) }
+    if i + 1 >= toks.len() || toks[i + 1].kind != .Word {
+        let t = toks[i]
+        fail trouble(t.line, t.col, "* needs a repeat count")
+    }
+    let t = toks[i + 1]
+    let n = tx_parse_u64(tx_text(p, t), t.line, t.col)?
+    if n == 0 { fail trouble(t.line, t.col, "a repeat count must be positive") }
+    (n, i + 2)
+}
+
+fn tx_parse_events(mut p: Parser, toks: Vec<Tok>, i0: u64, top: bool) -> u64 fails { Trouble } {
+    let i = i0
+    while i < toks.len() {
+        let t = toks[i]
+        if top {
+            if tx_is_header(toks, i, p) { return i }
+            if t.kind == .Word && i + 1 < toks.len() && tx_is_sym(toks[i + 1], p, 61u8) { return i }
+        }
+        if t.kind == .Dir {
+            let beat = tx_cur_beat(p)
+            tx_handle_directive(mut p, t, beat)?
+            i += 1
+        } else if tx_is_sym(t, p, 40u8) {
+            // attribute
+            let j = i + 1
+            let attr: Vec<Tok> = []
+            let closed = false
+            while j < toks.len() {
+                if tx_is_sym(toks[j], p, 41u8) { closed = true; break }
+                if tx_is_sym(toks[j], p, 40u8) { fail trouble(toks[j].line, toks[j].col, "nested attribute") }
+                attr.push(toks[j])
+                j += 1
+            }
+            if !closed { fail trouble(t.line, t.col, "missing )") }
+            tx_parse_attribute(mut p, attr, t.line, t.col)?
+            i = j + 1
+        } else if tx_is_sym(t, p, 91u8) {
+            let close = tx_match_close(toks, i, p)?
+            let inside: Vec<Tok> = []
+            let k = i + 1
+            while k < close { inside.push(toks[k]); k += 1 }
+            let (times, next) = tx_parse_repeat(p, toks, close + 1)?
+            let r: u64 = 0
+            while r < times {
+                let _ = tx_parse_events(mut p, inside.clone(), 0, false)?
+                r += 1
+            }
+            i = next
+        } else if tx_is_sym(t, p, 37u8) {
+            if i + 1 >= toks.len() || toks[i + 1].kind != .Word { fail trouble(t.line, t.col, "% needs a marker name") }
+            let nt = toks[i + 1]
+            let name = tx_text(p, nt)
+            for m in p.marks { if m.name == name { fail trouble(nt.line, nt.col, "marker \"$name\" is already defined") } }
+            let ix = p.cur_part ?? 0
+            let beat = tx_cur_beat(p)
+            p.marks.push(TempMark { name: name.clone(), beat, part: ix, line: nt.line, col: nt.col })
+            p.parts[ix].bar_origin = beat
+            i += 2
+        } else if tx_is_sym(t, p, 64u8) {
+            if i + 1 >= toks.len() || toks[i + 1].kind != .Word { fail trouble(t.line, t.col, "@ needs a marker name") }
+            let nt = toks[i + 1]
+            let name = tx_text(p, nt)
+            let found: Option<f64> = .None
+            for m in p.marks { if m.name == name && found is .None { found = .Some(m.beat) } }
+            if found is .None { fail trouble(nt.line, nt.col, "marker \"$name\" is not defined yet") }
+            let beat = found ?? 0.0
+            if p.cur_part is .None { fail trouble(nt.line, nt.col, "a marker can only be used in a part") }
+            let ix = p.cur_part ?? 0
+            p.parts[ix].cursor = beat
+            p.parts[ix].bar_origin = beat
+            i += 2
+        } else if tx_is_sym(t, p, 124u8) {
+            let ix = p.cur_part ?? 0
+            if p.cur_part is .None { fail trouble(t.line, t.col, "a bar line needs a part") }
+            p.bar_checks.push(BarCheck { beat: tx_cur_beat(p), origin: p.parts[ix].bar_origin, line: t.line, col: t.col })
+            i += 1
+        } else if tx_is_sym(t, p, 62u8) {
+            if p.cur_part is .None { fail trouble(t.line, t.col, "an octave needs a part") }
+            let ix = p.cur_part ?? 0
+            p.parts[ix].octave += 1
+            i += 1
+        } else if tx_is_sym(t, p, 60u8) {
+            if p.cur_part is .None { fail trouble(t.line, t.col, "an octave needs a part") }
+            let ix = p.cur_part ?? 0
+            p.parts[ix].octave -= 1
+            i += 1
+        } else if t.kind == .Word {
+            let text = tx_text(p, t)
+            // Voice markers V1: ... V0:
+            if tx_voice_number(text) is .Some(vnum) && i + 1 < toks.len() && tx_is_sym(toks[i + 1], p, 58u8) {
+                if p.cur_part is .None { fail trouble(t.line, t.col, "a voice needs a part") }
+                let ix = p.cur_part ?? 0
+                if vnum == 0 {
+                    if !p.parts[ix].voicing { fail trouble(t.line, t.col, "V0 without a voice") }
+                    if p.parts[ix].cursor > p.parts[ix].voice_max { p.parts[ix].voice_max = p.parts[ix].cursor }
+                    p.parts[ix].cursor = p.parts[ix].voice_max
+                    p.parts[ix].voicing = false
+                } else {
+                    if p.parts[ix].voicing {
+                        if p.parts[ix].cursor > p.parts[ix].voice_max { p.parts[ix].voice_max = p.parts[ix].cursor }
+                    } else {
+                        p.parts[ix].voice_start = p.parts[ix].cursor
+                        p.parts[ix].voice_max = p.parts[ix].cursor
+                        p.parts[ix].voicing = true
+                    }
+                    p.parts[ix].cursor = p.parts[ix].voice_start
+                }
+                i += 2
+            } else if text.len() >= 2 && text.byte(0) == 111u8 && (tx_is_digit(text.byte(1)) || (text.len() >= 3 && text.byte(1) == 45u8 && tx_is_digit(text.byte(2)))) {
+                // o5, o-1
+                if p.cur_part is .None { fail trouble(t.line, t.col, "an octave needs a part") }
+                let oct = tx_parse_int(text[1..text.len()], t.line, t.col)?
+                if oct < -5 || oct > 10 { fail trouble(t.line, t.col, "octave $oct is out of range") }
+                let ix = p.cur_part ?? 0
+                p.parts[ix].octave = oct.to_i32()
+                i += 1
+            } else if tx_find_var(p, text) is .Some(var_toks) {
+                let (times, next) = tx_parse_repeat(p, toks, i + 1)?
+                let r: u64 = 0
+                while r < times {
+                    let _ = tx_parse_events(mut p, var_toks.clone(), 0, false)?
+                    r += 1
+                }
+                i = next
+            } else if t.kind == .Word && (text.byte(0) == 114u8 || (text.byte(0) >= 97u8 && text.byte(0) <= 103u8)) {
+                // One note, rest or a chord with slashes.
+                if p.cur_part is .None { fail trouble(t.line, t.col, "a note needs a part first") }
+                let ix = p.cur_part ?? 0
+                let start = p.parts[ix].cursor
+                let min_b: Option<f64> = .None
+                let j = i
+                let first = true
+                let go = true
+                while go {
+                    if !first {
+                        if j >= toks.len() || !tx_is_sym(toks[j], p, 47u8) { go = false; break }
+                        j += 1
+                        // octave changes may sit between the slash and the next note
+                        while j < toks.len() && (tx_is_sym(toks[j], p, 62u8) || tx_is_sym(toks[j], p, 60u8)) {
+                            if tx_is_sym(toks[j], p, 62u8) { p.parts[ix].octave += 1 } else { p.parts[ix].octave -= 1 }
+                            j += 1
+                        }
+                    }
+                    if j >= toks.len() || toks[j].kind != .Word { fail trouble(t.line, t.col, "a chord needs notes after /") }
+                    let nt = toks[j]
+                    let ntext = tx_text(p, nt)
+                    let atom = tx_note_atom(mut p, ntext, nt.line, nt.col)?
+                    let nb = tx_len_beats_at(p, start, atom.len)
+                    if min_b is .None || nb < (min_b ?? 0.0) { min_b = .Some(nb) }
+                    tx_push_note(mut p, atom.rest, atom.midi, atom.len, start, nt.line)
+                    j += 1
+                    first = false
+                    // chord ends when the next token is not '/'
+                    if j >= toks.len() || !tx_is_sym(toks[j], p, 47u8) { go = false }
+                }
+                let adv = min_b ?? 0.0
+                p.parts[ix].cursor = start + adv
+                i = j
+            } else {
+                fail trouble(t.line, t.col, "unknown word \"$text\"")
+            }
+        } else {
+            let msg = if t.kind == .Str { "unexpected string" } else { "unexpected symbol" }
+            fail trouble(t.line, t.col, msg)
+        }
+    }
+    i
+}
+
+fn tx_parse_header(mut p: Parser, toks: Vec<Tok>, i: u64, top: bool) -> (u64, u64) fails { Trouble } {
+    // caller verified header; toks[i] Word, optional Str, then ':'
+    let t = toks[i]
+    let first = tx_text(p, t)
+    let j = i + 1
+    let alias: Option<str> = .None
+    if j < toks.len() && toks[j].kind == .Str {
+        alias = .Some(tx_text(p, toks[j]))
+        j += 1
+    }
+    if j >= toks.len() || !tx_is_sym(toks[j], p, 58u8) { fail trouble(t.line, t.col, "expected : after a part name") }
+    j += 1
+    let _ = top
+    // An alias continued on its own: if the first word names an existing part, use it.
+    let ix = if tx_find_part(p, first) is .Some(existing) {
+        if alias is .Some(_) { fail trouble(t.line, t.col, "part \"$first\" already has a name") }
+        if p.cur_part is .Some(old) {
+            if p.parts[old].voicing {
+                if p.parts[old].cursor > p.parts[old].voice_max { p.parts[old].voice_max = p.parts[old].cursor }
+                p.parts[old].cursor = p.parts[old].voice_max
+                p.parts[old].voicing = false
+            }
+        }
+        p.cur_part = .Some(existing)
+        existing.to_u64()
+    } else {
+        tx_switch_part(mut p, first, alias, t.line, t.col)?
+    }
+    (j, ix)
+}
+
+fn tx_parse_var(mut p: Parser, toks: Vec<Tok>, i0: u64) -> u64 fails { Trouble } {
+    let i = i0
+    let name = tx_text(p, toks[i])
+    for v in p.vars { if v.name == name { fail trouble(toks[i].line, toks[i].col, "variable \"$name\" is already defined") } }
+    i += 2 // name and '='
+    if i >= toks.len() { fail trouble(toks[i - 2].line, toks[i - 2].col, "variable \"$name\" has no value") }
+    let start_line = toks[i].line
+    let body: Vec<Tok> = []
+    if tx_is_sym(toks[i], p, 91u8) {
+        let close = tx_match_close(toks, i, p)?
+        let k = i + 1
+        while k < close { body.push(toks[k]); k += 1 }
+        i = close + 1
+    } else {
+        while i < toks.len() && toks[i].line == start_line {
+            body.push(toks[i])
+            i += 1
+        }
+    }
+    if body.is_empty() { fail trouble(toks[i - 1].line, toks[i - 1].col, "variable \"$name\" is empty") }
+    p.vars.push(VarDef { name: name.clone(), toks: body })
+    i
+}
+
+fn tx_finish_voices(mut p: Parser) {
+    if p.cur_part is .Some(ix) {
+        if p.parts[ix].voicing {
+            if p.parts[ix].cursor > p.parts[ix].voice_max { p.parts[ix].voice_max = p.parts[ix].cursor }
+            p.parts[ix].cursor = p.parts[ix].voice_max
+            p.parts[ix].voicing = false
+        }
+    }
+}
+
+fn tx_sort_pts(mut pts: Vec<TempPt>) -> Vec<TempPt> {
+    // insertion sort by beat, keeping text order for equal beats
+    let i: u64 = 1
+    while i < pts.len() {
+        let x = pts[i]
+        let j = i
+        while j > 0 && pts[j - 1].beat > x.beat {
+            pts[j] = pts[j - 1]
+            j -= 1
+        }
+        pts[j] = x
+        i += 1
+    }
+    let out: Vec<TempPt> = []
+    for pt in pts {
+        if out.len() > 0 && out[out.len() - 1].beat == pt.beat {
+            out[out.len() - 1] = pt
+        } else {
+            out.push(pt)
+        }
+    }
+    out
+}
+
+fn tx_insert_default_tempo(pts: Vec<TempPt>) -> Vec<TempPt> {
+    let out: Vec<TempPt> = []
+    if pts.is_empty() || pts[0].beat > 0.0 {
+        out.push(TempPt { beat: 0.0, bpm: 120.0 })
+    }
+    for pt in pts { out.push(pt) }
+    out
+}
+
+fn tx_beat_to_sec(pts: Vec<TempPt>, beat: f64) -> f64 {
+    let sec: f64 = 0.0
+    let last_beat: f64 = 0.0
+    let bpm: f64 = 120.0
+    let idx: u64 = 0
+    while idx < pts.len() {
+        let pt = pts[idx]
+        if pt.beat >= beat { break }
+        if pt.beat > last_beat {
+            sec += (pt.beat - last_beat) * 60.0 / bpm
+            last_beat = pt.beat
+        }
+        bpm = pt.bpm
+        idx += 1
+    }
+    sec + (beat - last_beat) * 60.0 / bpm
+}
+
+fn tx_metre_at(metres: Vec<RawMetre>, beat: f64) -> Option<RawMetre> {
+    let found: Option<RawMetre> = .None
+    for m in metres {
+        if m.beat <= beat + 1.0e-9 { found = .Some(m) }
+    }
+    found
+}
+
+fn tx_fmt_beats(x: f64) -> str {
+    let n = (x * 1000.0).round() / 1000.0
+    if (n - n.round()).abs() < 1.0e-9 {
+        "${n.round().to_i64()}"
+    } else {
+        "$n"
+    }
+}
+
+pub fn parse(text: str) -> Song fails { Trouble } {
+    let src = text.clone()
+    let toks = tx_lex(move src.clone())?
+    let ks: [i32; 7] = [0i32, 0, 0, 0, 0, 0, 0]
+    let p = Parser {
+        src
+        toks
+        pos: 0
+        parts: []
+        notes: []
+        tempo_pts: []
+        metres: []
+        marks: []
+        bar_checks: []
+        chords_raw: []
+        vars: []
+        cur_part: .None
+        global_keysig: ks
+        global_volume: 54.0
+        global_quant: 90.0
+        global_pan: 50.0
+        global_transpose: 0
+    }
+    let parser = p
+    while parser.pos < parser.toks.len() {
+        let i = parser.pos
+        let t = parser.toks[i]
+        if t.kind == .Dir {
+            tx_handle_directive(mut parser, t, 0.0)?
+            parser.pos = i + 1
+        } else if tx_is_sym(t, parser, 40u8) {
+            let j = i + 1
+            let attr: Vec<Tok> = []
+            let closed = false
+            while j < parser.toks.len() {
+                if tx_is_sym(parser.toks[j], parser, 41u8) { closed = true; break }
+                attr.push(parser.toks[j])
+                j += 1
+            }
+            if !closed { fail trouble(t.line, t.col, "missing )") }
+            tx_parse_attribute(mut parser, attr, t.line, t.col)?
+            parser.pos = j + 1
+        } else if t.kind == .Word && i + 1 < parser.toks.len() && tx_is_sym(parser.toks[i + 1], parser, 61u8) {
+            parser.pos = tx_parse_var(mut parser, parser.toks.clone(), i)?
+        } else if tx_is_header(parser.toks, i, parser) {
+            let (next, _) = tx_parse_header(mut parser, parser.toks.clone(), i, true)?
+            parser.pos = next
+            let end = tx_parse_events(mut parser, parser.toks.clone(), next, true)?
+            parser.pos = end
+        } else {
+            fail trouble(t.line, t.col, "expected a part or variable")
+        }
+    }
+    tx_finish_voices(mut parser)
+
+    // Build the tempo map, then resolve everything from beats to seconds.
+    let pts_raw = parser.tempo_pts.clone()
+    let pts_sort = tx_sort_pts(mut pts_raw)
+    let pts = tx_insert_default_tempo(pts_sort)
+
+    let notes_out: Vec<Note> = []
+    for rn in parser.notes {
+        let bpm = tx_bpm_at(pts, rn.at)
+        let at = tx_beat_to_sec(pts, rn.at)
+        let length = match rn.len {
+            .Beats(b) => b * 60.0 / bpm,
+            .Secs(s) => s,
+        }
+        let sounds = length * rn.quant / 100.0
+        notes_out.push(Note {
+            part: rn.part
+            at
+            length
+            sounds
+            midi: rn.midi
+            volume: rn.volume
+            pan: rn.pan
+            line: rn.line
+        })
+    }
+    sort_notes(mut notes_out)
+
+    let tempo_out: Vec<Tempo> = []
+    for pt in pts { tempo_out.push(Tempo { at: tx_beat_to_sec(pts, pt.beat), bpm: pt.bpm }) }
+
+    let metres_out: Vec<Metre> = []
+    for m in parser.metres {
+        metres_out.push(Metre { at: tx_beat_to_sec(pts, m.beat), beats: m.beats, unit: m.unit })
+    }
+    // Sort metres by at.
+    let mi: u64 = 1
+    while mi < metres_out.len() {
+        let x = metres_out[mi]
+        let j = mi
+        while j > 0 && metres_out[j - 1].at > x.at {
+            metres_out[j] = metres_out[j - 1]
+            j -= 1
+        }
+        metres_out[j] = x
+        mi += 1
+    }
+
+    let marks_out: Vec<Mark> = []
+    for m in parser.marks {
+        marks_out.push(Mark { name: m.name.clone(), at: tx_beat_to_sec(pts, m.beat), part: m.part })
+    }
+
+    let chords_out: Vec<Symbol> = []
+    for c in parser.chords_raw {
+        let base: Option<f64> = .None
+        for m in parser.marks {
+            if m.name == c.marker && base is .None { base = .Some(m.beat) }
+        }
+        if base is .None { fail trouble(c.line, c.col, "unknown marker \"${c.marker}\" in chords") }
+        let beat = base ?? 0.0
+        for sym in c.symbols {
+            let metre = tx_metre_at(parser.metres, beat)
+            let (top, unit) = match metre {
+                .Some(mm) => (mm.beats.to_f64(), mm.unit.to_f64()),
+                .None => (4.0f64, 4.0f64),
+            }
+            let bar_beats = top * 4.0 / unit
+            let at = tx_beat_to_sec(pts, beat)
+            beat += bar_beats
+            let length = tx_beat_to_sec(pts, beat) - at
+            chords_out.push(Symbol { at, length, name: sym.clone() })
+        }
+    }
+
+    // Bar lines against the metre in force.
+    for bc in parser.bar_checks {
+        let metre = tx_metre_at(parser.metres, bc.beat)
+        if metre is .Some(mm) {
+            let unit = mm.unit.to_f64()
+            let bar = mm.beats.to_f64()
+            let elapsed_units = (bc.beat - bc.origin) * unit / 4.0
+            let whole = (elapsed_units / bar).floor()
+            let rem = elapsed_units - whole * bar
+            let diff_units = if rem < bar - rem { rem } else { bar - rem }
+            let diff_quarters = diff_units * 4.0 / unit
+            let bpm = tx_bpm_at(pts, bc.beat)
+            let diff_secs = diff_quarters * 60.0 / bpm
+            if diff_secs > 0.001 {
+                let shown = if rem < bar - rem { rem } else { rem }
+                fail trouble(bc.line, bc.col, "this bar has ${tx_fmt_beats(shown)} beats of ${tx_fmt_beats(bar)}")
+            }
+        }
+    }
+
+    let parts_out: Vec<Part> = []
+    for rp in parser.parts {
+        parts_out.push(rp.info.clone())
+    }
+
+    Song {
+        parts: parts_out
+        notes: notes_out
+        tempo: tempo_out
+        metres: metres_out
+        marks: marks_out
+        chords: chords_out
+    }
+}

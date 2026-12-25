@@ -1,0 +1,148 @@
+namespace bandage
+
+// MIDI writing and reading, including damaged files.
+
+fn mt_raw(track: Vec<u8>) -> Vec<u8> {
+    let b = std.bytes.Bytes.new()
+    b.push_str("MThd")
+    b.push_byte(0u8); b.push_byte(0u8); b.push_byte(0u8); b.push_byte(6u8)
+    b.push_byte(0u8); b.push_byte(0u8) // format 0
+    b.push_byte(0u8); b.push_byte(1u8) // one track
+    b.push_byte(1u8); b.push_byte(224u8) // 480 ticks
+    b.push_str("MTrk")
+    let n = track.len()
+    b.push_byte(((n >> 24) & 255u64).to_u8())
+    b.push_byte(((n >> 16) & 255u64).to_u8())
+    b.push_byte(((n >> 8) & 255u64).to_u8())
+    b.push_byte((n & 255u64).to_u8())
+    b.push_bytes(track.view_of())
+    b.into_vec()
+}
+
+fn mt_bytes(vals: [u8]) -> Vec<u8> {
+    let b = std.bytes.Bytes.new()
+    for v in vals { b.push_byte(v) }
+    b.into_vec()
+}
+
+fn mt_fails(bytes: [u8]) -> bool {
+    try {
+        let _ = from_midi(bytes)?
+        false
+    } catch {
+        Trouble { .. } => true
+    }
+}
+
+test "to_midi writes a format 1 file and from_midi reads the notes back" {
+    let text = "#! metre 4/4\n(tempo! 100)\nmidi-celesta \"t\":\n(quant 100) o4 c4 d8 r8 e4\nmidi-percussion \"p\":\no-1 c8\n(tempo! 140)\nmidi-celesta \"t\": f4"
+    let s = parse(text)?
+    let bytes = to_midi(s)
+    assert bytes[0] == 77u8 && bytes[1] == 84u8 && bytes[2] == 104u8 && bytes[3] == 100u8
+    assert bytes[8] == 0u8 && bytes[9] == 1u8
+    assert bytes[10] == 0u8 && bytes[11] == 3u8
+    assert bytes[12] == 1u8 && bytes[13] == 224u8
+    let b = from_midi(bytes)?
+    assert b.parts.len() == 2
+    assert b.notes.len() == s.notes.len()
+    for n in s.notes {
+        let part_name = s.parts[n.part.to_u64()].name
+        let found = false
+        for m in b.notes {
+            if b.parts[m.part.to_u64()].name == part_name && m.midi == n.midi && (m.at - n.at).abs() < 0.0012 && (m.length - n.length).abs() < 0.0012 { found = true }
+        }
+        assert found
+    }
+    assert b.tempo.len() == 2
+    assert (b.tempo[0].bpm - 100.0).abs() < 0.01
+    assert (b.tempo[1].bpm - 140.0).abs() < 0.01
+    assert bytes == to_midi(s)
+}
+
+test "midi-percussion goes to channel 10 (zero-based 9)" {
+    let s = parse("midi-percussion \"p\":\no-1 c8 d8")?
+    assert s.parts[0].percussion
+    let bytes = to_midi(s)
+    let has = false
+    for v in bytes { if v == 153u8 { has = true } }
+    assert has
+    let b = from_midi(bytes)?
+    assert b.parts[0].percussion
+    assert b.notes.len() == 2
+}
+
+test "format 0, running status, and note-on velocity 0 ends a note" {
+    // 00 90 3c 64 | 83 60 3c 00 | 00 ff 2f 00
+    let track = mt_bytes([0u8, 144, 60, 100, 131, 96, 60, 0, 0, 255, 47, 0])
+    let raw = mt_raw(track)
+    let s = from_midi(raw)?
+    assert s.notes.len() == 1
+    assert s.notes[0].midi == 60
+    assert s.notes[0].at == 0.0
+    assert (s.notes[0].length - 0.5).abs() < 1.0e-6
+}
+
+test "unknown events are skipped by length" {
+    // track name meta, a sysex to skip, then a note
+    let track = mt_bytes([0u8, 255, 3, 2, 116, 120, 0, 240, 3, 1, 2, 3, 0, 144, 60, 80, 131, 96, 128, 60, 0, 0, 255, 47, 0])
+    let s = from_midi(mt_raw(track))?
+    assert s.notes.len() == 1 && s.notes[0].midi == 60
+    assert s.parts[0].name == "tx"
+}
+
+test "cut files end in a Trouble at every length" {
+    let s = parse("midi-celesta \"t\":\no4 c4 d4 e4")?
+    let bytes = to_midi(s)
+    let bad = false
+    for k in 0..bytes.len() {
+        let b = std.bytes.Bytes.with_capacity(k)
+        for i in 0..k { b.push_byte(bytes[i]) }
+        let part = b.into_vec()
+        if !mt_fails(part.view_of()) { bad = true }
+    }
+    assert !bad
+}
+
+test "garbled MIDI files end in a Trouble" {
+    // wrong chunk name
+    let b = std.bytes.Bytes.new()
+    b.push_str("MThd")
+    b.push_byte(0u8); b.push_byte(0u8); b.push_byte(0u8); b.push_byte(6u8)
+    b.push_byte(0u8); b.push_byte(0u8); b.push_byte(0u8); b.push_byte(1u8); b.push_byte(1u8); b.push_byte(224u8)
+    b.push_str("MTrx")
+    b.push_byte(0u8); b.push_byte(0u8); b.push_byte(0u8); b.push_byte(4u8); b.push_byte(0u8); b.push_byte(255u8); b.push_byte(47u8); b.push_byte(0u8)
+    assert mt_fails(b.into_vec().view_of())
+
+    // format 2
+    let good = to_midi(parse("midi-celesta \"t\": c4")?)
+    let f2 = good.clone()
+    f2[9] = 2u8
+    assert mt_fails(f2.view_of())
+
+    // zero division
+    let d0 = good.clone()
+    d0[12] = 0u8; d0[13] = 0u8
+    assert mt_fails(d0.view_of())
+
+    // unknown status
+    assert mt_fails(mt_raw(mt_bytes([0u8, 241, 0, 0, 255, 47, 0])).view_of())
+    // VLQ too long
+    assert mt_fails(mt_raw(mt_bytes([255u8, 255, 255, 255, 255, 144, 60, 64, 0, 255, 47, 0])).view_of())
+    // note-on missing a data byte
+    assert mt_fails(mt_raw(mt_bytes([0u8, 144, 60, 0, 255, 47, 0])).view_of())
+    // running status with no status yet
+    assert mt_fails(mt_raw(mt_bytes([0u8, 60, 64, 0, 255, 47, 0])).view_of())
+    // track length runs past the file
+    let long = std.bytes.Bytes.new()
+    long.push_str("MThd"); long.push_byte(0u8); long.push_byte(0u8); long.push_byte(0u8); long.push_byte(6u8)
+    long.push_byte(0u8); long.push_byte(0u8); long.push_byte(0u8); long.push_byte(1u8); long.push_byte(1u8); long.push_byte(224u8)
+    long.push_str("MTrk"); long.push_byte(0u8); long.push_byte(0u8); long.push_byte(0u8); long.push_byte(100u8); long.push_byte(0u8)
+    assert mt_fails(long.into_vec().view_of())
+}
+
+test "markers and chord symbols ride in the conductor track" {
+    let s = parse("#! metre 3/4\n#! chords theme: F | C7\nmidi-celesta \"t\":\n%theme\nc2.")?
+    let b = from_midi(to_midi(s))?
+    assert b.marks.len() == 1 && b.marks[0].name == "theme"
+    assert b.chords.len() == 2 && b.chords[0].name == "F" && b.chords[1].name == "C7"
+}

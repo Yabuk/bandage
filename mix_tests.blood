@@ -1,0 +1,125 @@
+namespace bandage
+
+// Mix files, defaults, refusals, cuts, hush and deterministic rendering.
+
+fn mxt_song(text: str) -> Song { parse(text) ?? Song { parts: [], notes: [], tempo: [], metres: [], marks: [], chords: [] } }
+
+fn mxt_fails(song: Song, text: str, word: str) -> bool {
+    try {
+        let _ = parse_mix(song, text)?
+        false
+    } catch {
+        Trouble { message, .. } => message.contains(word)
+    }
+}
+
+fn mxt_rms(buf: audio.Buffer, from: f64, to: f64) -> f64 {
+    let a = (from * 48000.0).round().to_u64() * 2
+    let b = std.num.min((to * 48000.0).round().to_u64() * 2, buf.samples.len())
+    if b <= a { return 0.0 }
+    let sum: f64 = 0.0
+    for i in a..b {
+        let v = buf.samples[i].to_f64()
+        sum += v * v
+    }
+    (sum / (b - a).to_f64()).sqrt()
+}
+
+test "mix json fills defaults and names every unknown thing" {
+    let song = mxt_song("#! metre 4/4\n(tempo! 120)\nmidi-celesta \"tune\":\n%start\nc4\n%end")
+    let good = "#! not json" // unused text marker
+    let _ = good
+    let mix = parse_mix(song, "{\"lufs\":-18,\"parts\":{\"tune\":{\"voice\":\"celesta\",\"pan\":0.1,\"cents\":[3,-2],\"accent_db\":1.5,\"ring_last\":true}},\"cuts\":[{\"from\":\"start\",\"to\":\"end\",\"fade_ms\":5}],\"hush\":[{\"from\":\"start\",\"to\":\"end\",\"db\":-40,\"keep\":[\"tune\"]}]}")?
+    assert mix.lufs == -18.0
+    assert mix.length_s == 0.0
+    assert mix.room.kind == "small_wood" && mix.room.wet_db == -14.0
+    assert mix.tape.depth == 1.0
+    assert mix.parts.len() == 1
+    assert mix.parts[0].voice == "celesta" && mix.parts[0].pan == 0.1
+    assert mix.parts[0].cents.len() == 2 && mix.parts[0].cents[1] == -2.0
+    assert mix.parts[0].accent_db == 1.5 && mix.parts[0].ring_last
+    assert mix.cuts.len() == 1 && mix.cuts[0].fade_ms == 5.0
+    assert mix.hush.len() == 1 && mix.hush[0].db == -40.0 && mix.hush[0].keep[0] == "tune"
+
+    assert mxt_fails(song, "{\"nope\":1}", "nope")
+    assert mxt_fails(song, "{\"parts\":{\"tune\":{\"voice\":\"flute\"}}}", "flute")
+    assert mxt_fails(song, "{\"parts\":{\"ghost\":{\"voice\":\"celesta\"}}}", "ghost")
+    assert mxt_fails(song, "{\"parts\":{\"tune\":{}}}", "voice")
+    assert mxt_fails(song, "{\"parts\":{\"tune\":{\"voice\":\"celesta\",\"nope\":1}}}", "nope")
+    assert mxt_fails(song, "{\"cuts\":[{\"from\":\"start\",\"to\":\"nope\"}]}", "nope")
+    assert mxt_fails(song, "{\"hush\":[{\"from\":\"start\",\"to\":\"end\",\"keep\":[\"ghost\"]}]}", "ghost")
+    assert mxt_fails(song, "{\"room\":{\"kind\":\"cathedral\"}}", "cathedral")
+    assert mxt_fails(song, "{\"tape\":{\"nope\":1}}", "nope")
+    assert mxt_fails(song, "{\"parts\":{\"tune\":{\"voice\":\"celesta\"}},\"cuts\":[{\"from\":\"start\",\"to\":\"end\",\"nope\":1}]}", "nope")
+    assert mxt_fails(song, "not json", "JSON")
+}
+
+test "render is deterministic, reaches the loudness and the peak ceiling" {
+    let song = mxt_song("midi-celesta \"tune\":\nc4 d4 e4")
+    let mix = Mix.default()
+    let a = render(song, mix)?
+    let b = render(song, mix)?
+    assert a.sample_rate == 48000u32
+    assert a.samples.len() == b.samples.len()
+    assert a.samples == b.samples
+    // auto length: last note ends at 1.5 s, plus half a second
+    assert a.samples.len() == 2 * 96000
+    let st = audio.measure_lufs(a.samples.view_of(), 48000u32)
+    assert (st.integrated_lufs.to_f64() + 16.0).abs() < 0.5
+    assert st.true_peak_dbtp < -1.5
+    assert mxt_rms(a, 0.05, 0.25) > 0.001
+}
+
+test "every voice makes sound" {
+    let cases = [
+        "midi-celesta \"p\": o5 c4",
+        "midi-reed-organ \"p\": o4 c4",
+        "midi-accordion \"p\": o4 c4",
+        "midi-contrabass \"p\": o2 e4",
+        "midi-percussion \"p\": o-1 c4",
+    ]
+    for text in cases {
+        let s = mxt_song(text)
+        let b = render(s, Mix.default())?
+        assert mxt_rms(b, 0.0, 0.3) > 0.00001
+    }
+}
+
+test "cuts keep each section to its markers and hush lowers the kept-out parts" {
+    let song = mxt_song("#! metre 4/4\n(tempo! 120)\nmidi-celesta \"tune\":\n%start\n(quant 100) o4 c4 r4\n%cut\nd4 r4\n%end")
+    let mix = parse_mix(song, "{\"length_s\":2.0,\"cuts\":[{\"from\":\"start\",\"to\":\"cut\",\"fade_ms\":5},{\"from\":\"cut\",\"to\":\"end\",\"fade_ms\":5}]}")?
+    let b = render(song, mix)?
+    assert b.samples.len() == 2 * 96000
+    assert mxt_rms(b, 0.1, 0.4) > 0.001
+    assert mxt_rms(b, 1.1, 1.4) > 0.001
+    // right at the cut the first section has faded away
+    assert mxt_rms(b, 0.998, 1.001) < mxt_rms(b, 0.1, 0.4) * 0.5
+
+    let hush_song = mxt_song("#! metre 4/4\n(tempo! 120)\nmidi-celesta \"tune\":\n%start\n(quant 100) o4 c2\n%hush\nd2\n%hush_end\ne2")
+    let hmix = parse_mix(hush_song, "{\"length_s\":3.5,\"hush\":[{\"from\":\"hush\",\"to\":\"hush_end\",\"db\":-36,\"keep\":[]}]}")?
+    let hb = render(hush_song, hmix)?
+    // the d2 note during hush is far quieter than the e2 note after it
+    assert mxt_rms(hb, 1.2, 1.7) < mxt_rms(hb, 2.2, 2.7) * 0.2
+}
+
+test "offset_ms adds human spread without shifting marker notes" {
+    let song = mxt_song("#! metre 4/4\n(tempo! 120)\nmidi-celesta \"tune\":\n%start\n(quant 100) o5 c4 d4")
+    let plain = parse_mix(song, "{\"length_s\":1.5,\"tape\":{\"depth\":0},\"parts\":{\"tune\":{\"voice\":\"celesta\"}}}")?
+    let spread = parse_mix(song, "{\"length_s\":1.5,\"tape\":{\"depth\":0},\"parts\":{\"tune\":{\"voice\":\"celesta\",\"offset_ms\":[20, 20]}}}")?
+    let b0 = render(song, plain)?
+    let b1 = render(song, spread)?
+    // First note sits on %start, so it is untouched (only tiny whole-buffer LUFS gain delta)
+    let diff_mark: f64 = 0.0
+    for i in 0..(48000u64 * 45u64 / 100u64) * 2u64 {
+        let d = (b0.samples[i] - b1.samples[i]).to_f64().abs()
+        if d > diff_mark { diff_mark = d }
+    }
+    assert diff_mark < 0.002
+    // Second note (at 0.5 s, not on a marker) shifts by 20 ms
+    let diff_second: f64 = 0.0
+    for i in (48000u64 * 50u64 / 100u64) * 2u64..(48000u64 * 55u64 / 100u64) * 2u64 {
+        let d = (b0.samples[i] - b1.samples[i]).to_f64().abs()
+        if d > diff_second { diff_second = d }
+    }
+    assert diff_second > 0.01
+}

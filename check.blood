@@ -1,0 +1,363 @@
+namespace bandage
+
+// Ears for somebody who cannot hear: harmony, ranges, crowding, repetition.
+
+fn ck_pc(midi: i32) -> i32 { ((midi % 12) + 12) % 12 }
+
+fn ck_tempo_at(song: Song, t: f64) -> f64 {
+    let bpm: f64 = 120.0
+    for e in song.tempo {
+        if e.at <= t + 1.0e-9 { bpm = e.bpm }
+    }
+    bpm
+}
+
+fn ck_beat_at(song: Song, t: f64) -> f64 {
+    let beat: f64 = 0.0
+    let last: f64 = 0.0
+    let bpm: f64 = 120.0
+    for e in song.tempo {
+        if e.at <= 0.0 {
+            bpm = e.bpm
+        } else if e.at < t {
+            beat += (e.at - last) * bpm / 60.0
+            last = e.at
+            bpm = e.bpm
+        }
+    }
+    beat + (t - last) * bpm / 60.0
+}
+
+fn ck_metre_at_time(song: Song, t: f64) -> (u32, u32) {
+    let top: u32 = 4
+    let unit: u32 = 4
+    for m in song.metres {
+        if m.at <= t + 1.0e-9 { top = m.beats; unit = m.unit }
+    }
+    (top, unit)
+}
+
+/// The bar from 1, the start time of that bar, and its metre.
+fn ck_bar_info(song: Song, part: u32, at: f64) -> (u32, f64, u32, u32) {
+    let origin: f64 = 0.0
+    for m in song.marks {
+        if m.at <= at + 1.0e-6 && m.at > origin { origin = m.at }
+    }
+    let target_beat = ck_beat_at(song, at)
+    let origin_beat = ck_beat_at(song, origin)
+    let mut_bar: u32 = 1
+    let mut_start: f64 = origin
+    let mut_beat: f64 = origin_beat
+    // collect metre changes at or after origin
+    let idx: u64 = 0
+    let (top0, unit0) = ck_metre_at_time(song, origin)
+    let mut_top = top0
+    let mut_unit = unit0
+    let guard: u64 = 0
+    while guard < 100000 {
+        let bar_beats = mut_top.to_f64() * 4.0 / mut_unit.to_f64()
+        // next metre change strictly after current start
+        let next_at: Option<f64> = .None
+        for m in song.metres {
+            if m.at > mut_start + 1.0e-7 && m.at <= at + 1.0e-7 {
+                match next_at {
+                    .None => next_at = .Some(m.at),
+                    .Some(v) => if m.at < v { next_at = .Some(m.at) },
+                }
+            }
+        }
+        let end_beat = mut_beat + bar_beats
+        let mut_end_at = at
+        // time at end_beat by walking tempo segments is approximated; compare in beats
+        let stop = false
+        if target_beat < end_beat - 1.0e-7 {
+            // note is in this bar
+            return (mut_bar, mut_start, mut_top, mut_unit)
+        }
+        // if a metre change happens before this bar ends, use it
+        if next_at is .Some(nt) {
+            let nb = ck_beat_at(song, nt)
+            if nb < end_beat - 1.0e-7 {
+                mut_start = nt
+                mut_beat = nb
+                let (t2, u2) = ck_metre_at_time(song, nt)
+                mut_top = t2
+                mut_unit = u2
+                mut_bar += 1
+                stop = true
+            }
+        }
+        if !stop {
+            mut_start = mut_start + bar_beats * 60.0 / ck_tempo_at(song, mut_start)
+            mut_beat = end_beat
+            mut_bar += 1
+        }
+    }
+    (mut_bar, mut_start, mut_top, mut_unit)
+}
+
+fn ck_chord_tones(name: str) -> Vec<i32> {
+    let out: Vec<i32> = []
+    if name.is_empty() { return out }
+    let b = name.byte(0)
+    let root: i32 = if b == 65u8 { 9 } else if b == 66u8 { 11 } else if b == 67u8 { 0 } else if b == 68u8 { 2 } else if b == 69u8 { 4 } else if b == 70u8 { 5 } else if b == 71u8 { 7 } else { -1 }
+    if root < 0 { return out }
+    let i: u64 = 1
+    let acc: i32 = 0
+    while i < name.len() {
+        let c = name.byte(i)
+        if c == 35u8 { acc += 1; i += 1 } else if c == 98u8 { acc -= 1; i += 1 } else { break }
+    }
+    let suffix = name[i..name.len()].clone()
+    let minor = suffix.starts_with("m") && !suffix.starts_with("maj")
+    let intervals: Vec<i32> = if suffix.starts_with("dim") {
+        [0, 3, 6]
+    } else if suffix.starts_with("aug") {
+        [0, 4, 8]
+    } else if suffix.starts_with("sus2") {
+        [0, 2, 7]
+    } else if suffix.starts_with("sus") {
+        [0, 5, 7]
+    } else if minor {
+        [0, 3, 7]
+    } else {
+        [0, 4, 7]
+    }
+    for iv in intervals { out.push(((root + acc + iv) % 12 + 12) % 12) }
+    if suffix.contains("maj7") {
+        out.push(((root + acc + 11) % 12 + 12) % 12)
+    } else if suffix.contains("7") {
+        out.push(((root + acc + 10) % 12 + 12) % 12)
+    } else if suffix.contains("6") {
+        out.push(((root + acc + 9) % 12 + 12) % 12)
+    }
+    out
+}
+
+fn ck_range(part: Part) -> (i32, i32, bool) {
+    let s = part.instrument
+    if s.contains("celesta") || s.contains("celeste") || s.contains("music-box") { return (60, 108, true) }
+    if s.contains("xylophone") { return (65, 108, true) }
+    if s.contains("accordion") { return (53, 93, true) }
+    if s.contains("reed-organ") || s.contains("harmonium") { return (29, 89, true) }
+    if s.contains("contrabass") || s.contains("double-bass") || s.contains("string-bass") || s.contains("arco-bass") || s.contains("acoustic-bass") || s.contains("upright-bass") { return (28, 67, true) }
+    if s.contains("violin") { return (55, 103, true) }
+    if s.contains("pizzicato") { return (28, 96, true) }
+    if s.contains("harp") { return (24, 103, true) }
+    if s.contains("oboe") { return (58, 93, true) }
+    if s.contains("clarinet") { return (50, 94, true) }
+    (0, 127, false)
+}
+
+fn ck_same_bar_signature(ns: Vec<Note>, part: u32, song: Song, bar: u32) -> str {
+    let items: Vec<(i32, i32, i32)> = []
+    let origin: u64 = 0
+    for n in ns {
+        if n.part != part { continue }
+        let (b, st, _top, _unit) = ck_bar_info(song, part, n.at)
+        if b != bar { continue }
+        items.push((((n.at - st) * 1000.0).round().to_i32(), n.midi, (n.length * 1000.0).round().to_i32()))
+    }
+    let i: u64 = 1
+    while i < items.len() {
+        let x = items[i]
+        let j = i
+        while j > 0 {
+            let p = items[j - 1]
+            let less = if x.0 != p.0 { x.0 < p.0 } else { x.1 < p.1 }
+            if !less { break }
+            items[j] = p
+            j -= 1
+        }
+        items[j] = x
+        i += 1
+    }
+    let out = ""
+    for it in items { out.push("${it.0}:${it.1}:${it.2};") }
+    out
+}
+
+pub fn check(song: Song) -> Vec<Remark> {
+    let out: Vec<Remark> = []
+    let notes = song.notes.clone()
+
+    // ranges and harmony
+    for i in 0..notes.len() {
+        let n = notes[i]
+        let (bar, _st, _top, _unit) = ck_bar_info(song, n.part, n.at)
+        let part = song.parts[n.part.to_u64()]
+        if part.percussion { continue }
+        let (lo, hi, known) = ck_range(part)
+        if known && (n.midi < lo || n.midi > hi) {
+            out.push(Remark { line: n.line, bar, kind: .Wrong, message: "note ${note_name(n.midi)} is outside what ${part.name} can play" })
+        }
+        // find chord symbol covering this note
+        let sym_ix: Option<u64> = .None
+        for k in 0..song.chords.len() {
+            let c = song.chords[k]
+            if c.at <= n.at + 1.0e-6 && (c.length <= 0.0 || n.at < c.at + c.length - 1.0e-6) { sym_ix = .Some(k) }
+        }
+        if sym_ix is .Some(ix) {
+            let sym = song.chords[ix]
+            let tones = ck_chord_tones(sym.name)
+            if !tones.is_empty() && !tones.contains(ck_pc(n.midi)) {
+                let bpm = ck_tempo_at(song, n.at)
+                let length_beats = n.length * bpm / 60.0
+                let (b, st, top, unit) = ck_bar_info(song, n.part, n.at)
+                let bar_start_beat = ck_beat_at(song, st)
+                let beat_here = ck_beat_at(song, n.at) - bar_start_beat
+                let strong = beat_here < 0.01
+                let long = length_beats >= 1.0 - 1.0e-6
+                // passing between neighbours of the same part
+                let prev: Option<Note> = .None
+                let next: Option<Note> = .None
+                for j in 0..notes.len() {
+                    let m = notes[j]
+                    if m.part != n.part || j == i { continue }
+                    if m.at < n.at - 1.0e-6 {
+                        match prev { .None => prev = .Some(m), .Some(p) => if m.at > p.at { prev = .Some(m) } }
+                    } else if m.at > n.at + 1.0e-6 {
+                        match next { .None => next = .Some(m), .Some(q) => if m.at < q.at { next = .Some(m) } }
+                    }
+                }
+                let passing = if prev is .Some(p) && next is .Some(q) && !strong && !long {
+                    let d1 = n.midi - p.midi
+                    let d2 = q.midi - n.midi
+                    let adjacent = d1.abs() >= 1 && d1.abs() <= 2 && d2.abs() >= 1 && d2.abs() <= 2
+                    adjacent
+                } else { false }
+                if !passing {
+                    out.push(Remark { line: n.line, bar, kind: .Ask, message: "note ${note_name(n.midi)} is outside chord ${sym.name}" })
+                }
+            }
+        }
+    }
+
+    // two parts a semitone apart, for longer than half a beat
+    for i in 0..notes.len() {
+        let a = notes[i]
+        let a_end = a.at + a.sounds
+        for j in i + 1..notes.len() {
+            let b = notes[j]
+            if b.at >= a_end - 1.0e-7 { break }
+            if a.part == b.part { continue }
+            if song.parts[a.part.to_u64()].percussion || song.parts[b.part.to_u64()].percussion { continue }
+            if (a.midi - b.midi).abs() != 1 { continue }
+            let b_end = b.at + b.sounds
+            let start = if a.at > b.at { a.at } else { b.at }
+            let end = if a_end < b_end { a_end } else { b_end }
+            let ov = end - start
+            let bpm = ck_tempo_at(song, start)
+            if ov > 0.5 * 60.0 / bpm {
+                let (bar, _s, _t, _u) = ck_bar_info(song, b.part, b.at)
+                out.push(Remark { line: b.line, bar, kind: .Ask, message: "two parts a semitone apart (${note_name(a.midi)} and ${note_name(b.midi)})" })
+            }
+        }
+    }
+
+    // three notes within a third below C3, for longer than half a beat
+    for i in 0..notes.len() {
+        let a = notes[i]
+        if a.midi >= 48 || song.parts[a.part.to_u64()].percussion { continue }
+        let a_end = a.at + a.sounds
+        let low: Vec<u64> = []
+        let j = i + 1
+        while j < notes.len() && notes[j].at < a_end - 1.0e-7 {
+            let b = notes[j]
+            if b.midi < 48 && (b.midi - a.midi).abs() <= 4 { low.push(j) }
+            j += 1
+        }
+        let found = false
+        for x in 0..low.len() {
+            let jx = low[x]
+            let bx = notes[jx]
+            for y in x + 1..low.len() {
+                let jy = low[y]
+                let by = notes[jy]
+                let lo = std.num.min(a.midi, std.num.min(bx.midi, by.midi))
+                let hi = std.num.max(a.midi, std.num.max(bx.midi, by.midi))
+                if hi - lo > 4 { continue }
+                let start = std.num.max(a.at, std.num.max(bx.at, by.at))
+                let end = std.num.min(a_end, std.num.min(bx.at + bx.sounds, by.at + by.sounds))
+                let bpm = ck_tempo_at(song, start)
+                if end - start > 0.5 * 60.0 / bpm {
+                    let (bar, _s, _t, _u) = ck_bar_info(song, by.part, by.at)
+                    out.push(Remark { line: by.line, bar, kind: .Ask, message: "three low notes within a third" })
+                    found = true
+                    break
+                }
+            }
+            if found { break }
+        }
+    }
+
+    // the leading part: the one with the most notes
+    let lead: u32 = 0
+    let best_count: u64 = 0
+    for pi in 0..song.parts.len() {
+        let count: u64 = 0
+        if song.parts[pi].percussion { continue }
+        for n in notes { if n.part.to_u64() == pi { count += 1 } }
+        if count > best_count { best_count = count; lead = pi.to_u32() }
+    }
+    // repeated bars in the leading part
+    let max_bar: u32 = 0
+    for n in notes {
+        if n.part != lead { continue }
+        let (b, _s, _t, _u) = ck_bar_info(song, lead, n.at)
+        if b > max_bar { max_bar = b }
+    }
+    let prev_bar: u32 = 0
+    let prev_sig = ""
+    let run: u32 = 0
+    let last_reported_run: u32 = 0
+    for bar in 1u32..=max_bar {
+        let sig = ck_same_bar_signature(notes, lead, song, bar)
+        if sig.is_empty() && false { continue }
+        let same = bar == prev_bar + 1 && sig == prev_sig && !sig.is_empty()
+        if same { run += 1 } else { run = 1 }
+        if run == 4 {
+            let line: u32 = 1
+            for n in notes {
+                if n.part != lead { continue }
+                let (b, _s, _t, _u) = ck_bar_info(song, lead, n.at)
+                if b == bar { line = n.line; break }
+            }
+            out.push(Remark { line, bar, kind: .Note, message: "this bar is the same for the fourth time in a row" })
+        }
+        prev_bar = bar
+        prev_sig = sig
+    }
+
+    // leaps over an octave, per part, between single notes at an onset
+    for pi in 0..song.parts.len() {
+        if song.parts[pi].percussion { continue }
+        let pn: Vec<Note> = []
+        for n in notes { if n.part.to_u64() == pi { pn.push(n) } }
+        let i: u64 = 0
+        let prev_ok = false
+        let prev_midi: i32 = 0
+        while i < pn.len() {
+            let at = pn[i].at
+            let j = i
+            while j < pn.len() && (pn[j].at - at).abs() < 1.0e-6 { j += 1 }
+            let single = j == i + 1
+            if single {
+                if prev_ok {
+                    let d = (pn[i].midi - prev_midi).abs()
+                    if d > 12 {
+                        let (bar, _s, _t, _u) = ck_bar_info(song, pi.to_u32(), pn[i].at)
+                        out.push(Remark { line: pn[i].line, bar, kind: .Note, message: "a leap of $d semitones" })
+                    }
+                }
+                prev_ok = true
+                prev_midi = pn[i].midi
+            } else {
+                prev_ok = false
+            }
+            i = j
+        }
+    }
+
+    out
+}

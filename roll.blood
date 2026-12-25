@@ -1,0 +1,71 @@
+namespace bandage
+
+// A piano roll as SVG: time runs right, pitch runs down, one color per part.
+
+fn rl_style(i: u64) -> str {
+    let colors = ["#d9544d", "#3a7ca5", "#2f9e44", "#b7791f", "#7b4fa0", "#2b8a8a"]
+    colors[i % 6].clone()
+}
+
+fn rl_2(x: f64) -> str {
+    let neg = x < 0.0
+    let v = (x.abs() * 100.0).round().to_i64()
+    let whole = v / 100
+    let frac = v % 100
+    let fs = if frac < 10 { "0$frac" } else { "$frac" }
+    if neg { "-$whole.$fs" } else { "$whole.$fs" }
+}
+
+pub fn roll(song: Song) -> str {
+    let end: f64 = 1.0
+    for n in song.notes {
+        if n.at + n.length > end { end = n.at + n.length }
+    }
+    let lo: i32 = 127
+    let hi: i32 = 0
+    if !song.notes.is_empty() {
+        for n in song.notes {
+            if n.midi < lo { lo = n.midi }
+            if n.midi > hi { hi = n.midi }
+        }
+    }
+    let row: f64 = 7.0
+    let top: f64 = 30.0
+    let left: f64 = 20.0
+    let scale: f64 = 70.0
+    let width = std.num.max(640.0f64, left + end * scale + 20.0)
+    let span = std.num.max((hi - lo + 3).to_f64(), 12.0)
+    let height = top + span * row + 40.0
+    let out = ""
+    out.push("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"${rl_2(width)}\" height=\"${rl_2(height)}\" viewBox=\"0 0 ${rl_2(width)} ${rl_2(height)}\">\n")
+    out.push("<rect x=\"0\" y=\"0\" width=\"${rl_2(width)}\" height=\"${rl_2(height)}\" fill=\"#faf7f0\"/>\n")
+    // horizontal pitch rows, C lines a bit darker
+    for p in lo..=hi {
+        let y = top + (hi - p).to_f64() * row
+        let fill = if p % 12 == 0 { "#e8e2d4" } else { "#f0ece2" }
+        out.push("<line x1=\"${rl_2(left)}\" y1=\"${rl_2(y)}\" x2=\"${rl_2(width - 20.0)}\" y2=\"${rl_2(y)}\" stroke=\"$fill\" stroke-width=\"1\"/>\n")
+    }
+    // markers
+    for m in song.marks {
+        let x = left + m.at * scale
+        out.push("<line x1=\"${rl_2(x)}\" y1=\"${rl_2(top - 8.0)}\" x2=\"${rl_2(x)}\" y2=\"${rl_2(height - 20.0)}\" stroke=\"#8c8375\" stroke-width=\"1\" stroke-dasharray=\"4 4\"/>\n")
+    }
+    // notes
+    for n in song.notes {
+        let x = left + n.at * scale
+        let w = std.num.max(n.length * scale, 2.0)
+        let y = top + (hi - n.midi).to_f64() * row - row * 0.45
+        let color = rl_style(n.part.to_u64())
+        out.push("<rect class=\"note\" x=\"${rl_2(x)}\" y=\"${rl_2(y)}\" width=\"${rl_2(w)}\" height=\"${rl_2(row * 0.9)}\" rx=\"1.5\" fill=\"$color\"><title>${note_name(n.midi)} ${rl_2(n.at)}s</title></rect>\n")
+    }
+    // legend
+    let lx: f64 = left
+    for i in 0..song.parts.len() {
+        let p = song.parts[i]
+        let color = rl_style(i)
+        out.push("<rect x=\"${rl_2(lx)}\" y=\"${rl_2(height - 18.0)}\" width=\"10\" height=\"10\" fill=\"$color\"/>\n")
+        lx += 20.0
+    }
+    out.push("</svg>\n")
+    out
+}

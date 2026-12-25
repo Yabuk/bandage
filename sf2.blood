@@ -1,0 +1,994 @@
+namespace bandage
+
+// SoundFont 2.04 reader and player. The reader checks every offset and index before use;
+// a broken file is a Trouble, never a trap. Sample data is left raw in the file bytes and
+// only the samples of zones a note actually uses are turned into sound.
+
+pub struct Sf2Preset {
+    pub bank: u16
+    pub program: u16
+    pub name: str
+}
+
+pub struct Sf2Font {
+    pub path: str
+    data: Vec<u8>
+    smpl_off: u64
+    smpl_count: u64
+    presets: Vec<Sf2PresetRec>
+    pbags: Vec<Sf2Bag>
+    pgens: Vec<Sf2GenRec>
+    pmods: Vec<Sf2ModRec>
+    insts: Vec<Sf2InstRec>
+    ibags: Vec<Sf2Bag>
+    igens: Vec<Sf2GenRec>
+    imods: Vec<Sf2ModRec>
+    shdrs: Vec<Sf2Shdr>
+}
+
+struct Sf2PresetRec {
+    name: str
+    bank: u16
+    program: u16
+    bag_start: u16
+    bag_end: u16
+}
+
+struct Sf2InstRec {
+    name: str
+    bag_start: u16
+    bag_end: u16
+}
+
+@derive(Copy)
+struct Sf2Bag {
+    gen: u16
+    modv: u16
+}
+
+@derive(Copy)
+struct Sf2GenRec {
+    op: u16
+    amount: u16
+}
+
+@derive(Copy)
+struct Sf2ModRec {
+    src: u16
+    dest: u16
+    amount: i32
+    amt_src: u16
+    trans: u16
+}
+
+@derive(Copy)
+struct Sf2Shdr {
+    start: u32
+    end: u32
+    loop_start: u32
+    loop_end: u32
+    rate: u32
+    pitch: u8
+    corr: i8
+    link: u16
+    stype: u16
+}
+
+const SF_RIFF: u64 = 0x46464952u64
+const SF_SFBK: u64 = 0x6b626673u64
+const SF_LIST: u64 = 0x5453494cu64
+const SF_SDTA: u64 = 0x61746473u64
+const SF_PDTA: u64 = 0x61746470u64
+const SF_SMPL: u64 = 0x6c706d73u64
+const SF_PHDR: u64 = 0x72646870u64
+const SF_PBAG: u64 = 0x67616270u64
+const SF_PMOD: u64 = 0x646f6d70u64
+const SF_PGEN: u64 = 0x6e656770u64
+const SF_INST: u64 = 0x74736e69u64
+const SF_IBAG: u64 = 0x67616269u64
+const SF_IMOD: u64 = 0x646f6d69u64
+const SF_IGEN: u64 = 0x6e656769u64
+const SF_SHDR: u64 = 0x72646873u64
+
+fn sf_missing(move what: str) -> Trouble {
+    trouble(1, 1, "soundfont: missing $what")
+}
+
+fn sft(off: u64, move msg: str) -> () fails { Trouble } {
+    let col = if off > 4_000_000_000u64 { 4_000_000_000u64 } else { off }
+    fail trouble(1, (col + 1u64).to_u32(), "soundfont: $msg")
+}
+
+fn sf_u8(data: [u8], off: u64) -> u8 fails { Trouble } {
+    if off >= data.len() { sft(off, "file ends unexpectedly")? }
+    data[off]
+}
+
+fn sf_u16(data: [u8], off: u64) -> u16 fails { Trouble } {
+    let a = sf_u8(data, off)?
+    let b = sf_u8(data, off + 1)?
+    a.to_u16() | (b.to_u16() << 8)
+}
+
+fn sf_u32(data: [u8], off: u64) -> u64 fails { Trouble } {
+    let a = sf_u8(data, off)?.to_u64()
+    let b = sf_u8(data, off + 1)?.to_u64()
+    let c = sf_u8(data, off + 2)?.to_u64()
+    let d = sf_u8(data, off + 3)?.to_u64()
+    a | (b << 8) | (c << 16) | (d << 24)
+}
+
+fn sf_i16(v: u16) -> i32 {
+    if v >= 32768u16 { v.to_i32() - 65536 } else { v.to_i32() }
+}
+
+fn sf_name(data: [u8], off: u64) -> str fails { Trouble } {
+    let b: Vec<u8> = []
+    let i: u64 = 0
+    while i < 20u64 {
+        let c = sf_u8(data, off + i)?
+        if c == 0u8 { break }
+        b.push(c)
+        i += 1
+    }
+    let s = try { std.text.from_utf8(b)? } catch { std.Malformed { .. } => "" }
+    s.trim().clone()
+}
+
+fn sf_bags(data: [u8], off: u64, size: u64, label: str) -> Vec<Sf2Bag> fails { Trouble } {
+    if size < 4u64 || size % 4u64 != 0u64 { sft(off, "$label has a bad record size")? }
+    let out: Vec<Sf2Bag> = []
+    let count = size / 4u64
+    let i: u64 = 0
+    while i < count {
+        let o = off + i * 4u64
+        out.push(Sf2Bag { gen: sf_u16(data, o)?, modv: sf_u16(data, o + 2u64)? })
+        i += 1
+    }
+    out
+}
+
+fn sf_gens(data: [u8], off: u64, size: u64, label: str) -> Vec<Sf2GenRec> fails { Trouble } {
+    if size < 4u64 || size % 4u64 != 0u64 { sft(off, "$label has a bad record size")? }
+    let out: Vec<Sf2GenRec> = []
+    let count = size / 4u64
+    let i: u64 = 0
+    while i < count {
+        let o = off + i * 4u64
+        out.push(Sf2GenRec { op: sf_u16(data, o)?, amount: sf_u16(data, o + 2u64)? })
+        i += 1
+    }
+    out
+}
+
+fn sf_mods(data: [u8], off: u64, size: u64, label: str) -> Vec<Sf2ModRec> fails { Trouble } {
+    if size < 10u64 || size % 10u64 != 0u64 { sft(off, "$label has a bad record size")? }
+    let out: Vec<Sf2ModRec> = []
+    let count = size / 10u64
+    let i: u64 = 0
+    while i < count {
+        let o = off + i * 10u64
+        out.push(Sf2ModRec {
+            src: sf_u16(data, o)?
+            dest: sf_u16(data, o + 2u64)?
+            amount: sf_i16(sf_u16(data, o + 4u64)?)
+            amt_src: sf_u16(data, o + 6u64)?
+            trans: sf_u16(data, o + 8u64)?
+        })
+        i += 1
+    }
+    out
+}
+
+@derive(Copy)
+struct Sf2Set {
+    vals: [i32; 59]
+    has: [bool; 59]
+    key_lo: u8
+    key_hi: u8
+    vel_lo: u8
+    vel_hi: u8
+    has_key: bool
+    has_vel: bool
+}
+
+fn sf_empty_set() -> Sf2Set {
+    Sf2Set {
+        vals: [0i32; 59]
+        has: [false; 59]
+        key_lo: 0u8
+        key_hi: 127u8
+        vel_lo: 0u8
+        vel_hi: 127u8
+        has_key: false
+        has_vel: false
+    }
+}
+
+fn sf_zone_set(gens: Vec<Sf2GenRec>, g0: u16, g1: u16, label: str) -> Sf2Set fails { Trouble } {
+    if g0 > g1 || g1.to_u64() > gens.len() { sft(0u64, "$label zone runs past its generator list")? }
+    let z = sf_empty_set()
+    let k = g0.to_u64()
+    while k < g1.to_u64() {
+        let g = gens[k]
+        let op = g.op.to_i32()
+        if op > 58 { sft(0u64, "$label has unknown generator $op")? }
+        if g.op == 43u16 || g.op == 44u16 {
+            let lo = (g.amount & 255u16).to_u8()
+            let hi = (g.amount >> 8).to_u8()
+            if lo > hi { sft(0u64, "$label has a backwards range")? }
+            if g.op == 43u16 { z.key_lo = lo; z.key_hi = hi; z.has_key = true }
+            else { z.vel_lo = lo; z.vel_hi = hi; z.has_vel = true }
+        } else if g.op == 41u16 || g.op == 53u16 {
+            z.vals[op.to_u64()] = g.amount.to_i32()
+            z.has[op.to_u64()] = true
+        } else {
+            z.vals[op.to_u64()] = sf_i16(g.amount)
+            z.has[op.to_u64()] = true
+        }
+        k += 1
+    }
+    z
+}
+
+fn sf_need(v: Option<u64>, what: str) -> u64 fails { Trouble } {
+    match v {
+        .Some(x) => x,
+        .None => fail sf_missing(what.clone()),
+    }
+}
+
+fn sf_validate_zone_range(bags: Vec<Sf2Bag>, g_count: u64, b: u64, m_count: u64, label: str) fails { Trouble } {
+    if b + 1u64 >= bags.len() { sft(0u64, "$label bag has no next bag")? }
+    let a = bags[b].gen.to_u64()
+    let e = bags[b + 1u64].gen.to_u64()
+    if a > e || e > g_count { sft(0u64, "$label bag generator indices are wrong")? }
+    let ma = bags[b].modv.to_u64()
+    let me = bags[b + 1u64].modv.to_u64()
+    if ma > me || me > m_count { sft(0u64, "$label bag modulator indices are wrong")? }
+}
+
+pub fn sf2_open(move bytes: Vec<u8>) -> Sf2Font fails { Trouble } {
+    let data = bytes
+    if data.len() < 12u64 { sft(0u64, "not a RIFF file")? }
+    if sf_u32(data, 0u64)? != SF_RIFF || sf_u32(data, 8u64)? != SF_SFBK { sft(0u64, "not a SoundFont file")? }
+    let riff_size = sf_u32(data, 4u64)?
+    let end = 8u64 + riff_size
+    if end > data.len() || end < 12u64 { sft(4u64, "RIFF size does not match the file")? }
+
+    let smpl_opt: Option<u64> = .None
+    let smpl_bytes: u64 = 0
+    let phdr_o: Option<u64> = .None
+    let phdr_s: u64 = 0
+    let pbag_o: Option<u64> = .None
+    let pbag_s: u64 = 0
+    let pmod_o: Option<u64> = .None
+    let pmod_s: u64 = 0
+    let pgen_o: Option<u64> = .None
+    let pgen_s: u64 = 0
+    let inst_o: Option<u64> = .None
+    let inst_s: u64 = 0
+    let ibag_o: Option<u64> = .None
+    let ibag_s: u64 = 0
+    let imod_o: Option<u64> = .None
+    let imod_s: u64 = 0
+    let igen_o: Option<u64> = .None
+    let igen_s: u64 = 0
+    let shdr_o: Option<u64> = .None
+    let shdr_s: u64 = 0
+
+    let pos: u64 = 12u64
+    while pos < end {
+        if end - pos < 8u64 { sft(pos, "truncated chunk header")? }
+        let tag = sf_u32(data, pos)?
+        let size = sf_u32(data, pos + 4u64)?
+        let body = pos + 8u64
+        if size > end - body { sft(pos, "a chunk runs past the end of the file")? }
+        if tag == SF_LIST {
+            if size < 4u64 { sft(body, "a LIST chunk has no type")? }
+            let ltype = sf_u32(data, body)?
+            let inner = body + 4u64
+            let inner_end = body + size
+            if ltype == SF_SDTA {
+                let p = inner
+                while p < inner_end {
+                    if inner_end - p < 8u64 { sft(p, "truncated sdta subchunk")? }
+                    let st = sf_u32(data, p)?
+                    let ss = sf_u32(data, p + 4u64)?
+                    let sb = p + 8u64
+                    if ss > inner_end - sb { sft(p, "sdta subchunk runs past its list")? }
+                    if st == SF_SMPL {
+                        if smpl_opt is .Some(_) { sft(p, "two smpl chunks")? }
+                        if ss % 2u64 != 0u64 || ss == 0u64 { sft(p, "smpl size is not even 16-bit data")? }
+                        smpl_opt = .Some(sb)
+                        smpl_bytes = ss
+                    }
+                    p = sb + ss
+                }
+                if p != inner_end { sft(p, "sdta list size mismatch")? }
+            } else if ltype == SF_PDTA {
+                let p = inner
+                while p < inner_end {
+                    if inner_end - p < 8u64 { sft(p, "truncated pdta subchunk")? }
+                    let st = sf_u32(data, p)?
+                    let ss = sf_u32(data, p + 4u64)?
+                    let sb = p + 8u64
+                    if ss > inner_end - sb { sft(p, "pdta subchunk runs past its list")? }
+                    if st == SF_PHDR {
+                        if phdr_o is .Some(_) { sft(p, "two phdr chunks")? }
+                        phdr_o = .Some(sb); phdr_s = ss
+                    } else if st == SF_PBAG {
+                        if pbag_o is .Some(_) { sft(p, "two pbag chunks")? }
+                        pbag_o = .Some(sb); pbag_s = ss
+                    } else if st == SF_PMOD {
+                        if pmod_o is .Some(_) { sft(p, "two pmod chunks")? }
+                        pmod_o = .Some(sb); pmod_s = ss
+                    } else if st == SF_PGEN {
+                        if pgen_o is .Some(_) { sft(p, "two pgen chunks")? }
+                        pgen_o = .Some(sb); pgen_s = ss
+                    } else if st == SF_INST {
+                        if inst_o is .Some(_) { sft(p, "two inst chunks")? }
+                        inst_o = .Some(sb); inst_s = ss
+                    } else if st == SF_IBAG {
+                        if ibag_o is .Some(_) { sft(p, "two ibag chunks")? }
+                        ibag_o = .Some(sb); ibag_s = ss
+                    } else if st == SF_IMOD {
+                        if imod_o is .Some(_) { sft(p, "two imod chunks")? }
+                        imod_o = .Some(sb); imod_s = ss
+                    } else if st == SF_IGEN {
+                        if igen_o is .Some(_) { sft(p, "two igen chunks")? }
+                        igen_o = .Some(sb); igen_s = ss
+                    } else if st == SF_SHDR {
+                        if shdr_o is .Some(_) { sft(p, "two shdr chunks")? }
+                        shdr_o = .Some(sb); shdr_s = ss
+                    }
+                    p = sb + ss
+                }
+                if p != inner_end { sft(p, "pdta list size mismatch")? }
+            }
+        }
+        pos = body + size
+    }
+    if pos != end { sft(pos, "RIFF size mismatch")? }
+
+    let smpl_off = sf_need(smpl_opt, "smpl")?
+    let phdr_off = sf_need(phdr_o, "phdr")?
+    let pbag_off = sf_need(pbag_o, "pbag")?
+    let pmod_off = sf_need(pmod_o, "pmod")?
+    let pgen_off = sf_need(pgen_o, "pgen")?
+    let inst_off = sf_need(inst_o, "inst")?
+    let ibag_off = sf_need(ibag_o, "ibag")?
+    let imod_off = sf_need(imod_o, "imod")?
+    let igen_off = sf_need(igen_o, "igen")?
+    let shdr_off = sf_need(shdr_o, "shdr")?
+    let smpl_count = smpl_bytes / 2u64
+
+    let pbags = sf_bags(data, pbag_off, pbag_s, "pbag")?
+    let pgens = sf_gens(data, pgen_off, pgen_s, "pgen")?
+    let pmods = sf_mods(data, pmod_off, pmod_s, "pmod")?
+    let ibags = sf_bags(data, ibag_off, ibag_s, "ibag")?
+    let igens = sf_gens(data, igen_off, igen_s, "igen")?
+    let imods = sf_mods(data, imod_off, imod_s, "imod")?
+
+    // phdr: 38 bytes each, the last is the terminal record
+    if phdr_s < 76u64 || phdr_s % 38u64 != 0u64 { sft(phdr_off, "phdr has a bad size")? }
+    let ph_count = phdr_s / 38u64
+    let ph_starts: Vec<u16> = []
+    let presets: Vec<Sf2PresetRec> = []
+    let i: u64 = 0
+    while i < ph_count {
+        let o = phdr_off + i * 38u64
+        let nm = sf_name(data, o)?
+        let prog = sf_u16(data, o + 20u64)?
+        let bank = sf_u16(data, o + 22u64)?
+        let bs = sf_u16(data, o + 24u64)?
+        ph_starts.push(bs)
+        if i + 1u64 < ph_count {
+            presets.push(Sf2PresetRec { name: nm, bank, program: prog, bag_start: bs, bag_end: bs })
+        }
+        i += 1
+    }
+    i = 0
+    while i + 1u64 < ph_starts.len() {
+        if ph_starts[i] > ph_starts[i + 1u64] { sft(phdr_off, "preset bag indices are not monotonic")? }
+        presets[i].bag_end = ph_starts[i + 1u64]
+        i += 1
+    }
+    if ph_starts[0u64].to_u64() > pbags.len() { sft(phdr_off, "preset bag index is out of range")? }
+    if ph_starts[ph_starts.len() - 1u64].to_u64() > pbags.len() { sft(phdr_off, "preset bag index is out of range")? }
+    if ph_starts[ph_starts.len() - 1u64].to_u64() > pbags.len() - 1u64 && pbags.len() > 0u64 { }
+
+    // inst: 22 bytes each, the last is the terminal record
+    if inst_s < 44u64 || inst_s % 22u64 != 0u64 { sft(inst_off, "inst has a bad size")? }
+    let in_count = inst_s / 22u64
+    let in_starts: Vec<u16> = []
+    let insts: Vec<Sf2InstRec> = []
+    i = 0
+    while i < in_count {
+        let o = inst_off + i * 22u64
+        let nm = sf_name(data, o)?
+        let bs = sf_u16(data, o + 20u64)?
+        in_starts.push(bs)
+        if i + 1u64 < in_count { insts.push(Sf2InstRec { name: nm, bag_start: bs, bag_end: bs }) }
+        i += 1
+    }
+    i = 0
+    while i + 1u64 < in_starts.len() {
+        if in_starts[i] > in_starts[i + 1u64] { sft(inst_off, "instrument bag indices are not monotonic")? }
+        insts[i].bag_end = in_starts[i + 1u64]
+        i += 1
+    }
+    if in_starts[0u64].to_u64() > ibags.len() { sft(inst_off, "instrument bag index is out of range")? }
+    if in_starts[in_starts.len() - 1u64].to_u64() > ibags.len() { sft(inst_off, "instrument bag index is out of range")? }
+
+    // shdr: 46 bytes each, the last is the terminal record
+    if shdr_s < 92u64 || shdr_s % 46u64 != 0u64 { sft(shdr_off, "shdr has a bad size")? }
+    let sh_count = shdr_s / 46u64
+    let shdrs: Vec<Sf2Shdr> = []
+    i = 0
+    while i + 1u64 < sh_count {
+        let o = shdr_off + i * 46u64
+        let st = sf_u32(data, o + 20u64)?
+        let en = sf_u32(data, o + 24u64)?
+        let ls = sf_u32(data, o + 28u64)?
+        let le = sf_u32(data, o + 32u64)?
+        let rate = sf_u32(data, o + 36u64)?
+        let pitch = sf_u8(data, o + 40u64)?
+        let corr = sf_u8(data, o + 41u64)?.to_i32()
+        let corr8 = if corr >= 128 { (corr - 256).to_i8() } else { corr.to_i8() }
+        let link = sf_u16(data, o + 42u64)?
+        let stype = sf_u16(data, o + 44u64)?
+        if st > en || en > smpl_count { sft(o, "sample offsets run past smpl")? }
+        if ls > le || le > smpl_count { sft(o, "sample loop offsets run past smpl")? }
+        if rate == 0u64 || rate > 192000u64 { sft(o, "sample rate is out of range")? }
+        shdrs.push(Sf2Shdr { start: st.to_u32(), end: en.to_u32(), loop_start: ls.to_u32(), loop_end: le.to_u32(), rate: rate.to_u32(), pitch, corr: corr8, link, stype })
+        i += 1
+    }
+    // Validate stereo sample links now that the sample count is known.
+    i = 0
+    while i < shdrs.len() {
+        let s = shdrs[i]
+        if (s.stype & 2u16) != 0u16 || (s.stype & 4u16) != 0u16 {
+            if s.link.to_u64() >= shdrs.len() { sft(0u64, "sample link index is out of range")? }
+        }
+        i += 1
+    }
+
+    // Validate all bag ranges, mod indices and structural generator indices.
+    let pbag_count = pbags.len()
+    if pbag_count == 0u64 { sft(pbag_off, "empty pbag")? }
+    let ibag_count = ibags.len()
+    if ibag_count == 0u64 { sft(ibag_off, "empty ibag")? }
+
+    // preset zones
+    let pi: u64 = 0
+    while pi < presets.len() {
+        let p_start = presets[pi].bag_start.to_u64()
+        let p_end = presets[pi].bag_end.to_u64()
+        if p_start > p_end || p_end >= pbag_count { sft(phdr_off, "preset zone range is out of range")? }
+        let b = p_start
+        let first = true
+        while b < p_end {
+            sf_validate_zone_range(pbags, pgens.len(), b, pmods.len(), "preset")?
+            let z = sf_zone_set(pgens, pbags[b].gen, pbags[b + 1u64].gen, "preset")?
+            if z.has[41] {
+                if z.vals[41].to_u64() >= insts.len() { sft(phdr_off, "preset zone points past instruments")? }
+            } else if !first {
+                sft(phdr_off, "only the first preset zone may be global")?
+            }
+            if z.has[43] && z.key_lo > z.key_hi { sft(phdr_off, "preset key range is backwards")? }
+            first = false
+            b += 1
+        }
+        pi += 1
+    }
+    // instrument zones
+    let ii: u64 = 0
+    while ii < insts.len() {
+        let i_start = insts[ii].bag_start.to_u64()
+        let i_end = insts[ii].bag_end.to_u64()
+        if i_start > i_end || i_end >= ibag_count { sft(inst_off, "instrument zone range is out of range")? }
+        let b = i_start
+        let first = true
+        while b < i_end {
+            sf_validate_zone_range(ibags, igens.len(), b, imods.len(), "instrument")?
+            let z = sf_zone_set(igens, ibags[b].gen, ibags[b + 1u64].gen, "instrument")?
+            if z.has[53] {
+                if z.vals[53].to_u64() >= shdrs.len() { sft(inst_off, "instrument zone points past samples")? }
+            } else if !first {
+                sft(inst_off, "only the first instrument zone may be global")?
+            }
+            first = false
+            b += 1
+        }
+        ii += 1
+    }
+
+    Sf2Font {
+        path: ""
+        data
+        smpl_off
+        smpl_count
+        presets
+        pbags
+        pgens
+        pmods
+        insts
+        ibags
+        igens
+        imods
+        shdrs
+    }
+}
+
+// ---- voices and playback ----
+
+pub struct Sf2VoiceRef {
+    pub path: str
+    pub bank: u16
+    pub program: u16
+}
+
+fn sf_parse_u64_opt(text: str) -> Option<u64> {
+    if text.is_empty() { return .None }
+    try { .Some(std.num.parse_u64(text)?) } catch { std.Malformed { .. } | std.Overflow { .. } => .None }
+}
+
+fn sf_parse_u64_req(text: str) -> Option<u64> {
+    sf_parse_u64_opt(text)
+}
+
+pub fn sf2_voice_ref(voice: str) -> Option<Sf2VoiceRef> {
+    if !voice.starts_with("sf2:") { return .None }
+    let n = voice.len()
+    let hash: Option<u64> = .None
+    let i: u64 = 4
+    while i < n {
+        if voice.byte(i) == 35u8 { hash = .Some(i); break }
+        i += 1
+    }
+    if hash is .None { return .None }
+    let h = hash ?? 0
+    if h <= 4u64 { return .None }
+    let path = voice[4..h].clone()
+    let tail = voice[h + 1u64..n]
+    let colon: Option<u64> = .None
+    let j: u64 = 0
+    while j < tail.len() {
+        if tail.byte(j) == 58u8 { colon = .Some(j); break }
+        j += 1
+    }
+    if colon is .Some(c) {
+        let bs = sf_parse_u64_req(tail[0..c]) ?? 999999u64
+        let ps = sf_parse_u64_req(tail[c + 1u64..tail.len()]) ?? 999999u64
+        if bs > 16383u64 || ps > 127u64 { return .None }
+        return .Some(Sf2VoiceRef { path, bank: bs.to_u16(), program: ps.to_u16() })
+    }
+    let ps = sf_parse_u64_req(tail) ?? 999999u64
+    if ps > 127u64 { return .None }
+    .Some(Sf2VoiceRef { path, bank: 0u16, program: ps.to_u16() })
+}
+
+pub fn sf2_presets(font: Sf2Font) -> Vec<Sf2Preset> {
+    let out: Vec<Sf2Preset> = []
+    for p in font.presets {
+        out.push(Sf2Preset { bank: p.bank, program: p.program, name: p.name.clone() })
+    }
+    out
+}
+
+pub fn sf2_attach(mut mix: Mix, path: str, move bytes: Vec<u8>) -> () fails { Trouble } {
+    for f in mix.fonts { if f.path == path { return } }
+    let font = sf2_open(move bytes)?
+    let f2 = font
+    f2.path = path.clone()
+    mix.fonts.push(f2)
+}
+
+pub fn sf2_load_mix(mut mix: Mix, dir: str) -> () needs { std.sys.Fs } fails { Trouble, std.sys.IoError } {
+    let voices: Vec<str> = []
+    for p in mix.parts {
+        if sf2_voice_ref(p.voice) is .Some(_) { voices.push(p.voice.clone()) }
+    }
+    for voice in voices {
+        let r = sf2_voice_ref(voice) ?? Sf2VoiceRef { path: "", bank: 0u16, program: 0u16 }
+        let have = false
+        for f in mix.fonts { if f.path == r.path { have = true } }
+        if have { continue }
+        let full = if r.path.starts_with("/") { r.path.clone() } else if dir.is_empty() { r.path.clone() } else { std.path.join(dir, r.path) }
+        let bytes = std.sys.Fs.read(full)?
+        let font = sf2_open(move bytes)?
+        let f2 = font
+        f2.path = r.path.clone()
+        mix.fonts.push(f2)
+    }
+}
+
+pub fn sf2_voice_scale(font: Sf2Font, bank: u16, program: u16) -> f64 fails { Trouble } {
+    let (l, r) = sf2_render_note(font, bank, program, 69i32, 80.0f32, 1.0f64, 0.0f64, 0.0f32, 1.0f32)?
+    let n = std.num.min(l.len(), r.len())
+    if n == 0u64 { return 0.0 }
+    let sum: f64 = 0.0
+    let i: u64 = 0
+    let lim = std.num.min(n, 48000u64)
+    while i < lim {
+        let a = l[i].to_f64()
+        let b = r[i].to_f64()
+        sum += (a * a + b * b) * 0.5
+        i += 1
+    }
+    let rms = (sum / lim.to_f64()).sqrt()
+    if rms < 1.0e-9 { 0.0 } else { 0.11f64 / rms }
+}
+
+fn sf_invalid_preset_gen(op: i32) -> bool {
+    op == 0 || op == 1 || op == 2 || op == 3 || op == 4 || op == 12 || op == 41 || op == 43 || op == 44 || op == 45 || op == 46 || op == 47 || op == 49 || op == 53 || op == 54 || op == 55 || op == 57 || op == 58
+}
+
+fn sf_gen_default(op: i32) -> i32 {
+    if op == 8 { 13500 }
+    else if op == 33 || op == 34 || op == 35 || op == 36 || op == 38 { -12000 }
+    else if op == 56 { 100 }
+    else if op == 58 { -1 }
+    else { 0 }
+}
+
+@derive(Copy)
+struct Sf2Zone {
+    gens: [i32; 59]
+    sample: u16
+    vel_fc: i32
+    key_fc: i32
+}
+
+fn sf_bag_mod_fc(mods: Vec<Sf2ModRec>, bags: Vec<Sf2Bag>, b: u64) -> (bool, i32, bool, i32) {
+    let m0 = bags[b].modv.to_u64()
+    let m1 = bags[b + 1u64].modv.to_u64()
+    let has_vel = false
+    let vel_fc: i32 = 0
+    let has_key = false
+    let key_fc: i32 = 0
+    let k = m0
+    while k < m1 {
+        let m = mods[k]
+        if m.dest == 8u16 && m.amt_src == 0u16 && m.trans == 0u16 {
+            if m.src == 258u16 { has_vel = true; vel_fc = m.amount }
+            else if m.src == 515u16 { has_key = true; key_fc = m.amount }
+        }
+        k += 1u64
+    }
+    (has_vel, vel_fc, has_key, key_fc)
+}
+
+fn sf_find_preset(font: Sf2Font, bank: u16, program: u16) -> Option<u64> {
+    let i: u64 = 0
+    while i < font.presets.len() {
+        if font.presets[i].bank == bank && font.presets[i].program == program { return .Some(i) }
+        i += 1
+    }
+    .None
+}
+
+fn sf_zone_from_bag(font: Sf2Font, which_preset: bool, b: u64) -> Sf2Set fails { Trouble } {
+    if which_preset {
+        let g0 = font.pbags[b].gen
+        let g1 = font.pbags[b + 1u64].gen
+        sf_zone_set(font.pgens, g0, g1, "preset")?
+    } else {
+        let g0 = font.ibags[b].gen
+        let g1 = font.ibags[b + 1u64].gen
+        sf_zone_set(font.igens, g0, g1, "instrument")?
+    }
+}
+
+fn sf_collect_zones(font: Sf2Font, bank: u16, program: u16, key: i32, vel: i32) -> Vec<Sf2Zone> fails { Trouble } {
+    let out: Vec<Sf2Zone> = []
+    let pi = match sf_find_preset(font, bank, program) {
+        .Some(v) => v,
+        .None => {
+            sft(0u64, "preset bank $bank program $program not found")?
+            0u64
+        },
+    }
+    let p_start = font.presets[pi].bag_start.to_u64()
+    let p_end = font.presets[pi].bag_end.to_u64()
+    let p_global = sf_empty_set()
+    let pg_has_v = false
+    let pg_v: i32 = 0
+    let pg_has_k = false
+    let pg_k: i32 = 0
+    let pb = p_start
+    if p_start < p_end {
+        let z0 = sf_zone_from_bag(font, true, p_start)?
+        if !z0.has[41] {
+            p_global = z0
+            let (hv, vv, hk, kv) = sf_bag_mod_fc(font.pmods, font.pbags, p_start)
+            pg_has_v = hv; pg_v = vv; pg_has_k = hk; pg_k = kv
+            pb = p_start + 1u64
+        }
+    }
+    while pb < p_end {
+        let pz = sf_zone_from_bag(font, true, pb)?
+        if pz.has[41] {
+            let (phv, pvv, phk, pkv) = sf_bag_mod_fc(font.pmods, font.pbags, pb)
+            let p_vel_fc = if phv { pvv } else if pg_has_v { pg_v } else { 0 }
+            let p_key_fc = if phk { pkv } else if pg_has_k { pg_k } else { 0 }
+            let inst_i = pz.vals[41].to_u64()
+            if inst_i >= font.insts.len() { sft(0u64, "preset points past instruments")?; continue }
+            let i_start = font.insts[inst_i].bag_start.to_u64()
+            let i_end = font.insts[inst_i].bag_end.to_u64()
+            let i_global = sf_empty_set()
+            let ig_has_v = false
+            let ig_v: i32 = 0
+            let ig_has_k = false
+            let ig_k: i32 = 0
+            let ib = i_start
+            if i_start < i_end {
+                let iz0 = sf_zone_from_bag(font, false, i_start)?
+                if !iz0.has[53] {
+                    i_global = iz0
+                    let (hv, vv, hk, kv) = sf_bag_mod_fc(font.imods, font.ibags, i_start)
+                    ig_has_v = hv; ig_v = vv; ig_has_k = hk; ig_k = kv
+                    ib = i_start + 1u64
+                }
+            }
+            while ib < i_end {
+                let iz = sf_zone_from_bag(font, false, ib)?
+                if iz.has[53] {
+                    let sample_i = iz.vals[53].to_u64()
+                    if sample_i >= font.shdrs.len() { sft(0u64, "zone points past samples")?; continue }
+                    // Key and velocity ranges: a local zone overrides its global zone,
+                    // then the preset range and instrument range intersect.
+                    let p_lo = if pz.has_key { pz.key_lo } else if p_global.has_key { p_global.key_lo } else { 0u8 }
+                    let p_hi = if pz.has_key { pz.key_hi } else if p_global.has_key { p_global.key_hi } else { 127u8 }
+                    let pv_lo = if pz.has_vel { pz.vel_lo } else if p_global.has_vel { p_global.vel_lo } else { 0u8 }
+                    let pv_hi = if pz.has_vel { pz.vel_hi } else if p_global.has_vel { p_global.vel_hi } else { 127u8 }
+                    let i_lo = if iz.has_key { iz.key_lo } else if i_global.has_key { i_global.key_lo } else { 0u8 }
+                    let i_hi = if iz.has_key { iz.key_hi } else if i_global.has_key { i_global.key_hi } else { 127u8 }
+                    let iv_lo = if iz.has_vel { iz.vel_lo } else if i_global.has_vel { i_global.vel_lo } else { 0u8 }
+                    let iv_hi = if iz.has_vel { iz.vel_hi } else if i_global.has_vel { i_global.vel_hi } else { 127u8 }
+                    let lo = std.num.max(p_lo, i_lo)
+                    let hi = std.num.min(p_hi, i_hi)
+                    let vlo = std.num.max(pv_lo, iv_lo)
+                    let vhi = std.num.min(pv_hi, iv_hi)
+                    if key >= lo.to_i32() && key <= hi.to_i32() && vel >= vlo.to_i32() && vel <= vhi.to_i32() {
+                        let merged: [i32; 59] = [0i32; 59]
+                        let op: i32 = 0
+                        while op < 59 {
+                            let opu = op.to_u64()
+                            let d = sf_gen_default(op)
+                            let iv = if iz.has[opu] { iz.vals[opu] }
+                                else if i_global.has[opu] { i_global.vals[opu] }
+                                else { d }
+                            let pv0 = if pz.has[opu] { pz.vals[opu] }
+                                else if p_global.has[opu] { p_global.vals[opu] }
+                                else { 0 }
+                            let pv = if sf_invalid_preset_gen(op) { 0 } else { pv0 }
+                            merged[opu] = iv + pv
+                            op += 1
+                        }
+                        merged[53] = sample_i.to_i32()
+                        let (ihv, ivv, ihk, ikv) = sf_bag_mod_fc(font.imods, font.ibags, ib)
+                        // SF2 2.04 default velocity-to-filter-cutoff is -2400 cents unless overridden.
+                        let i_vel_fc = if ihv { ivv } else if ig_has_v { ig_v } else { -2400 }
+                        let i_key_fc = if ihk { ikv } else if ig_has_k { ig_k } else { 0 }
+                        out.push(Sf2Zone { gens: merged, sample: sample_i.to_u16(), vel_fc: i_vel_fc + p_vel_fc, key_fc: i_key_fc + p_key_fc })
+                    }
+                }
+                ib += 1u64
+            }
+        }
+        pb += 1u64
+    }
+    out
+}
+
+fn sf_tc_seconds(tc0: i32, lo: i32, hi: i32) -> f64 {
+    let tc = std.num.max(lo, std.num.min(hi, tc0))
+    let t = 2.0f64.pow(tc.to_f64() / 1200.0)
+    if t < 0.0005f64 { 0.0005f64 } else { t }
+}
+
+fn sf_env_held(t: f64, delay: f64, attack: f64, hold: f64, decay: f64, sustain_db: f64) -> f64 {
+    if t < delay { return 0.0 }
+    let t1 = t - delay
+    if t1 < attack {
+        if attack <= 0.0 { return 1.0 }
+        return t1 / attack
+    }
+    let t2 = t1 - attack
+    if t2 < hold { return 1.0 }
+    let t3 = t2 - hold
+    // SF2 2.04 volume envelope decay is linear in dB at 100 dB per decay_s.
+    let att_db = if decay <= 0.0 { sustain_db } else { std.num.min(sustain_db, 100.0 * t3 / decay) }
+    if att_db >= 100.0 { 0.0 } else { 10.0f64.pow(-att_db / 20.0) }
+}
+
+fn sf_i16_at(data: [u8], off: u64) -> f32 fails { Trouble } {
+    let a = sf_u16(data, off)?.to_i32()
+    let v = if a >= 32768 { a - 65536 } else { a }
+    (v.to_f64() / 32768.0).to_f32()
+}
+
+fn sf_map_index(idx: i64, start: i64, end: i64, loop_active: bool, in_loop: bool, ls: i64, le: i64) -> i64 {
+    if loop_active && in_loop && le > ls {
+        let len = le - ls
+        let x = idx - ls
+        if x < 0 || x >= len {
+            let m = x % len
+            x = if m < 0 { m + len } else { m }
+        }
+        return ls + x
+    }
+    if idx < start { return start }
+    if idx >= end { return end - 1 }
+    idx
+}
+
+fn sf_sample_value(data: [u8], smpl_off: u64, idx: i64) -> f32 fails { Trouble } {
+    let off = smpl_off + idx.to_u64() * 2u64
+    sf_i16_at(data, off)?
+}
+
+fn sf_render_channel(font: Sf2Font, shdr_i: u64, gens: [i32; 59], key: i32, vel: i32, vel_fc: i32, key_fc: i32, hold_s: f64, cents: f64, gain: f32) -> Vec<f32> fails { Trouble } {
+    let sh = font.shdrs[shdr_i]
+    let smpl_n = font.smpl_count.to_i64()
+    let start_i = sh.start.to_i64() + gens[0].to_i64() + 32768i64 * gens[4].to_i64()
+    let end_i = sh.end.to_i64() + gens[1].to_i64() + 32768i64 * gens[12].to_i64()
+    let ls_i = sh.loop_start.to_i64() + gens[2].to_i64() + 32768i64 * gens[45].to_i64()
+    let le_i = sh.loop_end.to_i64() + gens[3].to_i64() + 32768i64 * gens[49].to_i64()
+    if start_i < 0 || end_i > smpl_n || end_i <= start_i { sft(0u64, "sample start or end offset is out of range")? }
+    if ls_i < 0 || le_i > smpl_n { sft(0u64, "sample loop offset is out of range")? }
+    let out: Vec<f32> = []
+    let mode = gens[54]
+    let use_loop = (mode == 1 || mode == 3) && le_i > ls_i && ls_i >= start_i && le_i <= end_i
+    let root = if gens[58] >= 0 { gens[58] } else { sh.pitch.to_i32() }
+    let scale = gens[56]
+    let pitch_cents = (key - root).to_f64() * scale.to_f64()
+        + gens[51].to_f64() * 100.0 + gens[52].to_f64() + sh.corr.to_f64()
+        + cents
+    let ratio = (sh.rate.to_f64() / 48000.0) * 2.0f64.pow(pitch_cents / 1200.0)
+    if ratio <= 0.0 { return out }
+
+    // Volume envelope in timecents and centibels.
+    let key_steps = (60 - key).to_f64()
+    let delay_tc = std.num.max(-12000i32, std.num.min(5000i32, gens[33]))
+    let attack_tc = std.num.max(-12000i32, std.num.min(8000i32, gens[34]))
+    let hold_tc0 = std.num.max(-12000i32, std.num.min(5000i32, gens[35]))
+    let hold_tc = std.num.max(-12000i32, std.num.min(5000i32, (hold_tc0.to_f64() + gens[39].to_f64() * key_steps).round().to_i32()))
+    let decay_tc0 = std.num.max(-12000i32, std.num.min(8000i32, gens[36]))
+    let decay_tc = std.num.max(-12000i32, std.num.min(8000i32, (decay_tc0.to_f64() + gens[40].to_f64() * key_steps).round().to_i32()))
+    let release_tc = std.num.max(-12000i32, std.num.min(8000i32, gens[38]))
+    let delay_s = sf_tc_seconds(delay_tc, -12000, 5000)
+    let attack_s = sf_tc_seconds(attack_tc, -12000, 8000)
+    let hold_env_s = sf_tc_seconds(hold_tc, -12000, 5000)
+    let decay_s = sf_tc_seconds(decay_tc, -12000, 8000)
+    let release_s = sf_tc_seconds(release_tc, -12000, 8000)
+    let sustain_db = std.num.max(0i32, std.num.min(1440i32, gens[37])).to_f64() / 10.0
+    let off_amp = sf_env_held(hold_s, delay_s, attack_s, hold_env_s, decay_s, sustain_db)
+    if off_amp <= 1.0e-8 && hold_s <= delay_s { return out }
+    let off_db = if off_amp <= 1.0e-5 { 100.0 } else { -20.0 * off_amp.log10() }
+    let rem_release_s = release_s * std.num.max(0.0, (100.0 - off_db) / 100.0)
+    let total_t = hold_s + rem_release_s
+
+    // Two-pole RBJ low-pass from initial filter cutoff, velocity/key modulators and Q.
+    let vel_fc_off = (1.0 - vel.to_f64() / 127.0) * vel_fc.to_f64()
+    let key_fc_off = ((key.to_f64() - 64.0) / 64.0) * key_fc.to_f64()
+    let fc_cents = std.num.max(1500.0, std.num.min(13500.0, gens[8].to_f64() + vel_fc_off + key_fc_off))
+    let f_hz = 8.176f64 * 2.0f64.pow(fc_cents / 1200.0)
+    let fc = std.num.max(10.0f64, std.num.min(f_hz, 21600.0f64))
+    let q_cb = std.num.max(0i32, std.num.min(960i32, gens[9])).to_f64()
+    let q = 10.0f64.pow((q_cb / 10.0 - 3.01) / 20.0)
+    let qq = std.num.max(0.05f64, q)
+    let omega = 6.283185307179586 * fc / 48000.0
+    let cw = omega.cos()
+    let sw = omega.sin()
+    let alpha = sw / (2.0 * qq)
+    let a0 = 1.0 + alpha
+    let b0 = ((1.0 - cw) * 0.5) / a0
+    let b1 = (1.0 - cw) / a0
+    let b2 = b0
+    let a1 = (-2.0 * cw) / a0
+    let a2 = (1.0 - alpha) / a0
+    let f_s1: f64 = 0.0
+    let f_s2: f64 = 0.0
+
+    let dt = 1.0 / 48000.0
+    let max_t = std.num.min(total_t + 0.02, 30.0)
+    let max_frames = (max_t / dt).to_u64()
+    let start_f = start_i.to_f64()
+    let end_f = end_i.to_f64()
+    let ls_f = ls_i.to_f64()
+    let le_f = le_i.to_f64()
+    let loop_len = le_f - ls_f
+    let pos: f64 = start_f
+    let frame: u64 = 0
+    while frame < max_frames {
+        let t = frame.to_f64() * dt
+        let env_held = sf_env_held(t, delay_s, attack_s, hold_env_s, decay_s, sustain_db)
+        let env = env_held
+        if t >= hold_s {
+            let rel_db = off_db + 100.0 * (t - hold_s) / release_s
+            env = if rel_db >= 100.0 { 0.0 } else { 10.0f64.pow(-rel_db / 20.0) }
+        }
+        if t > total_t + 0.005 { break }
+        if env <= 0.0 && t >= hold_s { break }
+        if !use_loop && pos >= end_f { break }
+        let looping = use_loop && (mode == 1 || (mode == 3 && t < hold_s))
+        if looping && pos >= le_f && loop_len > 0.0 {
+            pos = ls_f + (pos - le_f) % loop_len
+        }
+        if pos >= end_f { break }
+        let k = pos.floor().to_i64()
+        let frac = (pos - pos.floor()).to_f32()
+        let in_loop = looping && pos >= ls_f - 0.5f64 && pos <= le_f + 0.5f64
+        let i_m1 = sf_map_index(k - 1i64, start_i, end_i, looping, in_loop, ls_i, le_i)
+        let i_0 = sf_map_index(k, start_i, end_i, looping, in_loop, ls_i, le_i)
+        let i_1 = sf_map_index(k + 1i64, start_i, end_i, looping, in_loop, ls_i, le_i)
+        let i_2 = sf_map_index(k + 2i64, start_i, end_i, looping, in_loop, ls_i, le_i)
+        let y_m1 = sf_sample_value(font.data, font.smpl_off, i_m1)?
+        let y0 = sf_sample_value(font.data, font.smpl_off, i_0)?
+        let y1 = sf_sample_value(font.data, font.smpl_off, i_1)?
+        let y2 = sf_sample_value(font.data, font.smpl_off, i_2)?
+        let x = audio.hermite4(y_m1, y0, y1, y2, frac).to_f64()
+        let y = b0 * x + f_s1
+        f_s1 = b1 * x - a1 * y + f_s2
+        f_s2 = b2 * x - a2 * y
+        out.push((y * env * gain.to_f64()).to_f32())
+        pos += ratio
+        frame += 1u64
+    }
+    out
+}
+
+pub fn sf2_render_note(font: Sf2Font, bank: u16, program: u16, midi: i32, volume: f32, hold_s: f64, cents: f64, pan: f32, gain: f32) -> (Vec<f32>, Vec<f32>) fails { Trouble } {
+    let left: Vec<f32> = []
+    let right: Vec<f32> = []
+    let vol = std.num.max(0.0f32, std.num.min(100.0f32, volume))
+    let vel = (vol.to_f64() * 127.0 / 100.0).round().to_i32()
+    if vel <= 0 { return (left, right) }
+    let vel_c = std.num.min(127i32, vel)
+    // Default velocity-to-attenuation modulator, unipolar negative concave curve.
+    let vel_att_cb = 400.0 * (128.0 / vel_c.to_f64()).log10()
+    let zones = sf_collect_zones(font, bank, program, midi, vel_c)?
+    let hold = if hold_s < 0.0 { 0.0 } else { hold_s }
+    for z in zones {
+        let s0 = font.shdrs[z.sample.to_u64()]
+        if (s0.stype & 0x8000u16) != 0u16 { continue }
+        let stereo = (s0.stype & 2u16) != 0u16 || (s0.stype & 4u16) != 0u16
+        let li: u64 = if stereo && (s0.stype & 2u16) != 0u16 { s0.link.to_u64() } else { z.sample.to_u64() }
+        let ri: u64 = if stereo && (s0.stype & 4u16) != 0u16 { s0.link.to_u64() } else { z.sample.to_u64() }
+        if li >= font.shdrs.len() || ri >= font.shdrs.len() { sft(0u64, "stereo sample link is out of range")? }
+        let att_cb = std.num.max(0.0, std.num.min(1440.0, z.gens[48].to_f64())) + vel_att_cb
+        let att_amp = 10.0f64.pow(-att_cb / 200.0)
+        let sf_pan = std.num.max(-1.0f64, std.num.min(1.0f64, z.gens[17].to_f64() / 500.0))
+        let p_total = std.num.max(-1.0, std.num.min(1.0, pan.to_f64() + sf_pan))
+        let (gl, gr) = audio.equal_power_pan(p_total.to_f32())
+        let base = gain.to_f64() * att_amp
+        let (glc, grc) = if stereo {
+            // each side keeps its own recorded channel; pan still leans the pair
+            (gl.to_f64(), gr.to_f64())
+        } else {
+            (gl.to_f64(), gr.to_f64())
+        }
+        if stereo {
+            let wl = sf_render_channel(font, li, z.gens, midi, vel_c, z.vel_fc, z.key_fc, hold, cents, (base * glc).to_f32())?
+            let wr = sf_render_channel(font, ri, z.gens, midi, vel_c, z.vel_fc, z.key_fc, hold, cents, (base * grc).to_f32())?
+            let n = std.num.max(wl.len(), wr.len())
+            if n > left.len() { for _ in left.len()..n { left.push(0.0); right.push(0.0) } }
+            for i in 0..wl.len() { left[i] += wl[i] }
+            for i in 0..wr.len() { right[i] += wr[i] }
+        } else {
+            let w = sf_render_channel(font, z.sample.to_u64(), z.gens, midi, vel_c, z.vel_fc, z.key_fc, hold, cents, base.to_f32())?
+            if w.len() > left.len() { for _ in left.len()..w.len() { left.push(0.0); right.push(0.0) } }
+            let lf = gl.to_f64()
+            let rf = gr.to_f64()
+            for i in 0..w.len() {
+                let v = w[i].to_f64()
+                left[i] += (v * lf).to_f32()
+                right[i] += (v * rf).to_f32()
+            }
+        }
+    }
+    (left, right)
+}
