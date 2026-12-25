@@ -1,0 +1,38 @@
+namespace bandage
+
+// Tests for the C-ABI / WebAssembly entry points.
+
+test "wasm exports check, list notes, draw roll, render PCM and report line/column errors" {
+    let alda = std.bytes.of_str("#! metre 3/4\n(tempo! 120)\nmidi-celesta \"t\":\no5 c4 d4 e4 |")
+    let out: Vec<u8> = []
+    for _ in 0..8192 { out.push(0u8) }
+    let err: Vec<u8> = []
+    for _ in 0..256 { err.push(0u8) }
+
+    let rc = bandage_check(alda, mut out, mut err)
+    assert rc == 0
+
+    let rn = bandage_notes(alda, mut out, mut err)
+    assert rn > 0
+    let notes_text = std.text.from_utf8(out.view_of()[0..rn.to_u64()].to_vec())?
+    assert notes_text.contains("C5") && notes_text.contains("E5")
+
+    let rr = bandage_roll(alda, mut out, mut err)
+    assert rr > 0
+    let roll_text = std.text.from_utf8(out.view_of()[0..rr.to_u64()].to_vec())?
+    assert roll_text.starts_with("<svg ")
+
+    let empty_mix: Vec<u8> = []
+    let need = bandage_render_len(alda, empty_mix.view_of(), mut err)
+    assert need > 0
+    let pcm: Vec<f32> = []
+    for _ in 0..need.to_u64() { pcm.push(0.0f32) }
+    let got = bandage_render(alda, empty_mix.view_of(), mut pcm, mut err)
+    assert got == need
+
+    let bad = std.bytes.of_str("midi-celesta \"t\":\n(vol 150) c4")
+    let rb = bandage_check(bad, mut out, mut err)
+    assert rb == -1
+    let emsg = std.text.from_utf8(err.view_of()[0..20].to_vec())?
+    assert emsg.starts_with("2\t6\t")
+}

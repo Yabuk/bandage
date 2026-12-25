@@ -1,0 +1,116 @@
+namespace bandage
+
+// C-ABI exports for WebAssembly (wasm32-unknown-unknown --emit cdylib).
+// All functions are pure and work with the five built-in voices.
+
+fn wm_copy_str(s: str, mut dst: [u8]) -> i32 {
+    let b = std.bytes.of_str(s)
+    let n = b.len()
+    if n > dst.len() { return -(n.to_i32()) }
+    for i in 0..n { dst[i] = b[i] }
+    n.to_i32()
+}
+
+fn wm_write_err(t: Trouble, mut err: [u8]) -> i32 {
+    let msg = "${t.line}\t${t.column}\t${t.message}"
+    let b = std.bytes.of_str(msg)
+    let n = std.num.min(b.len(), err.len())
+    for i in 0..n { err[i] = b[i] }
+    -1i32
+}
+
+fn wm_parse(alda: [u8]) -> Song fails { Trouble } {
+    let text = try { std.text.from_utf8(alda.to_vec())? } catch { std.Malformed { .. } => fail trouble(1, 1, "input is not valid UTF-8") }
+    parse(text)?
+}
+
+fn wm_parse_mix(song: Song, mix_json: [u8]) -> Mix fails { Trouble } {
+    if mix_json.len() == 0u64 { return Mix.default() }
+    let text = try { std.text.from_utf8(mix_json.to_vec())? } catch { std.Malformed { .. } => fail trouble(1, 1, "mix is not valid UTF-8") }
+    if text.trim().is_empty() { return Mix.default() }
+    parse_mix(song, text)?
+}
+
+fn wm_f3(x: f64) -> str {
+    let neg = x < 0.0
+    let v = (x.abs() * 1000.0).round().to_i64()
+    let whole = v / 1000
+    let frac = v % 1000
+    let fs = if frac < 10 { "00$frac" } else if frac < 100 { "0$frac" } else { "$frac" }
+    if neg && v != 0 { "-$whole.$fs" } else { "$whole.$fs" }
+}
+
+/// Check Alda notation. Writes `line\tbar\tkind\tmessage\n` to `out`.
+/// Returns bytes written (>= 0), `-needed` if `out` is too small, or `-1` with `err` filled on error.
+@export("bandage_check")
+pub fn bandage_check(alda: [u8], mut out: [u8], mut err: [u8]) -> i32 {
+    try {
+        let song = wm_parse(alda)?
+        let remarks = check(song)
+        let text = ""
+        for r in remarks {
+            text.push("${r.line}\t${r.bar}\t${remark_kind_name(r.kind)}\t${r.message}\n")
+        }
+        wm_copy_str(text, mut out)
+    } catch {
+        t => wm_write_err(t, mut err)
+    }
+}
+
+/// List parsed notes as TSV: `part\tbar\tat\tlength\tmidi\tname\n`.
+@export("bandage_notes")
+pub fn bandage_notes(alda: [u8], mut out: [u8], mut err: [u8]) -> i32 {
+    try {
+        let song = wm_parse(alda)?
+        let text = ""
+        for n in song.notes {
+            let p = song.parts[n.part.to_u64()].name
+            let (bar, _st, _top, _unit) = ck_bar_info(song, n.part, n.at)
+            text.push("$p\t$bar\t${wm_f3(n.at)}\t${wm_f3(n.length)}\t${n.midi}\t${note_name(n.midi)}\n")
+        }
+        wm_copy_str(text, mut out)
+    } catch {
+        t => wm_write_err(t, mut err)
+    }
+}
+
+/// Draw the SVG piano roll into `out`.
+@export("bandage_roll")
+pub fn bandage_roll(alda: [u8], mut out: [u8], mut err: [u8]) -> i32 {
+    try {
+        let song = wm_parse(alda)?
+        wm_copy_str(roll(song), mut out)
+    } catch {
+        t => wm_write_err(t, mut err)
+    }
+}
+
+/// Return the number of interleaved stereo f32 samples (48 kHz) needed by `bandage_render`.
+@export("bandage_render_len")
+pub fn bandage_render_len(alda: [u8], mix_json: [u8], mut err: [u8]) -> i32 {
+    try {
+        let song = wm_parse(alda)?
+        let mix = wm_parse_mix(song, mix_json)?
+        let length_s = if mix.length_s > 0.0 { mix.length_s } else { mx_auto_length(song) }
+        if length_s <= 0.0 { fail trouble(1, 1, "the mix has no length") }
+        (mx_sample_at(length_s) * 2u64).to_i32()
+    } catch {
+        t => wm_write_err(t, mut err)
+    }
+}
+
+/// Render stereo 48 kHz f32 PCM into `pcm` using built-in voices. Returns sample count written.
+@export("bandage_render")
+pub fn bandage_render(alda: [u8], mix_json: [u8], mut pcm: [f32], mut err: [u8]) -> i32 {
+    try {
+        let song = wm_parse(alda)?
+        let mix = wm_parse_mix(song, mix_json)?
+        let buf = render(song, mix)?
+        let n = buf.samples.len()
+        if n > pcm.len() { return -(n.to_i32()) }
+        for i in 0..n { pcm[i] = buf.samples[i] }
+        n.to_i32()
+    } catch {
+        t => wm_write_err(t, mut err)
+    }
+}

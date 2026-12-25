@@ -1,0 +1,111 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>bandage</title>
+<p>Build <code>web/bandage.wasm</code> with <code>./web/build.sh</code> and serve this folder over HTTP.</p>
+<textarea id="alda" rows="14" cols="84">#! metre 3/4
+#! chords theme: Gm | Gm | Gm | Gm | Ab | Ab | Ab | Ab
+(tempo! 180)
+midi-reed-organ "harmonium":
+%theme (vol 58)
+[o3 b-2./>d2./g2.]*4
+[o3 a-2./>c2./e-2.]*4
+midi-celesta "tune":
+@theme (vol 78)
+o5 g4 g8 b-8 g8 a8 | b-4 a8 b-8 g8 a8 | a8 g8 g8 b-8 g8 a8 | b-4 a8 b-8 g8 a8 |
+a-8 r8 a-8 >c8 <a-8 b-8 | >c4 <b-8 >c8 <a-8 >c8 | <b-8 a-8 a-8 >c8 <a-8 b-8 | >c4 <a-8 >c8 <b-8 a-8 |
+midi-acoustic-bass "bass":
+@theme (vol 72)
+o2 g2 r4 | o3 d2 r4 | o2 g2 r4 | o3 d2 r4 | o3 c2 r4 | o2 a-2 r4 | o3 c2 r4 | o2 a-2 r4 |</textarea><br>
+<textarea id="mix" rows="4" cols="84">{"lufs":-16,"parts":{"harmonium":{"voice":"harmonium","gain_db":-14},"tune":{"voice":"celesta"},"bass":{"voice":"bass","gain_db":-4}}}</textarea><br>
+<button id="check">Check</button>
+<button id="roll">Roll</button>
+<button id="play">Play</button>
+<button id="stop">Stop</button>
+<pre id="out"></pre>
+<div id="svg"></div>
+<script type="module">
+const enc = new TextEncoder(), dec = new TextDecoder();
+const { instance } = await WebAssembly.instantiateStreaming(fetch("./bandage.wasm"), {});
+const e = instance.exports;
+if (typeof e.__wasm_call_ctors === "function") e.__wasm_call_ctors();
+
+function withBytes(str, fn) {
+  const b = enc.encode(str);
+  const p = b.length ? (e.blood_alloc(b.length, 16) >>> 0) : 0;
+  if (b.length) new Uint8Array(e.memory.buffer, p, b.length).set(b);
+  try { return fn(p, b.length); } finally { if (b.length) e.blood_free(p, b.length); }
+}
+function readErr(ep, cap) {
+  const eb = new Uint8Array(e.memory.buffer, ep, cap);
+  const z = eb.indexOf(0);
+  return dec.decode(eb.subarray(0, z >= 0 ? z : cap));
+}
+function callStr(fn, alda, cap = 65536) {
+  return withBytes(alda, (ap, al) => {
+    let outCap = cap, errCap = 512, ep = e.blood_alloc(errCap, 16) >>> 0;
+    try {
+      for (let i = 0; i < 2; i++) {
+        const op = e.blood_alloc(outCap, 16) >>> 0;
+        try {
+          new Uint8Array(e.memory.buffer, ep, errCap).fill(0);
+          const r = fn(ap, al, op, outCap, ep, errCap);
+          if (r === -1) throw new Error(readErr(ep, errCap));
+          if (r < -1) { outCap = -r; continue; }
+          return dec.decode(new Uint8Array(e.memory.buffer, op, r));
+        } finally { e.blood_free(op, outCap); }
+      }
+    } finally { e.blood_free(ep, errCap); }
+  });
+}
+function renderPcm(alda, mixJson) {
+  return withBytes(alda, (ap, al) => withBytes(mixJson, (mp, ml) => {
+    const errCap = 512, ep = e.blood_alloc(errCap, 16) >>> 0;
+    try {
+      new Uint8Array(e.memory.buffer, ep, errCap).fill(0);
+      const need = e.bandage_render_len(ap, al, mp, ml, ep, errCap);
+      if (need < 0) throw new Error(readErr(ep, errCap));
+      const pp = e.blood_alloc(need * 4, 16) >>> 0;
+      try {
+        const got = e.bandage_render(ap, al, mp, ml, pp, need, ep, errCap);
+        if (got < 0) throw new Error(readErr(ep, errCap));
+        return new Float32Array(e.memory.buffer.slice(pp, pp + got * 4));
+      } finally { e.blood_free(pp, need * 4); }
+    } finally { e.blood_free(ep, errCap); }
+  }));
+}
+
+let ctx = null, src = null;
+const aldaEl = document.getElementById("alda");
+const mixEl = document.getElementById("mix");
+const outEl = document.getElementById("out");
+const svgEl = document.getElementById("svg");
+
+document.getElementById("check").onclick = () => {
+  try { outEl.textContent = callStr(e.bandage_check, aldaEl.value) || "ok (no remarks)"; }
+  catch (err) { outEl.textContent = "error: " + err.message; }
+};
+document.getElementById("roll").onclick = () => {
+  try { svgEl.innerHTML = callStr(e.bandage_roll, aldaEl.value); outEl.textContent = ""; }
+  catch (err) { outEl.textContent = "error: " + err.message; }
+};
+document.getElementById("stop").onclick = () => { if (src) { src.stop(); src = null; } };
+document.getElementById("play").onclick = () => {
+  try {
+    if (src) { src.stop(); src = null; }
+    const t0 = performance.now();
+    const pcm = renderPcm(aldaEl.value, mixEl.value);
+    const ms = (performance.now() - t0).toFixed(1);
+    const frames = pcm.length / 2;
+    ctx = ctx || new AudioContext({ sampleRate: 48000 });
+    const buf = ctx.createBuffer(2, frames, 48000);
+    const l = buf.getChannelData(0), r = buf.getChannelData(1);
+    for (let i = 0; i < frames; i++) { l[i] = pcm[i * 2]; r[i] = pcm[i * 2 + 1]; }
+    src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(ctx.destination);
+    src.start();
+    outEl.textContent = `rendered ${(frames / 48000).toFixed(2)} s in ${ms} ms`;
+    svgEl.innerHTML = callStr(e.bandage_roll, aldaEl.value);
+  } catch (err) { outEl.textContent = "error: " + err.message; }
+};
+</script>

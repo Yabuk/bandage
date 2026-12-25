@@ -121,6 +121,29 @@ composer died 1921, public domain), taken bar by bar from the 1890 Paris A. Dura
 (Henri Cramer, d. 1877, Plate D. et F. 2288; digitized by the University of Toronto Faculty of
 Music Library on the [Internet Archive](https://archive.org/details/31761041546243)).
 
+## WebAssembly
+
+The pure core (`parse`, `check`, `notes`, `roll`, and `render` with built-in voices) compiles to a
+standalone `wasm32-unknown-unknown` module with zero host imports:
+
+```sh
+./web/build.sh
+node web/bench.mjs
+```
+
+Measured with Blood 0.0.19 (`--release`) and Node 22:
+
+- `web/bandage.wasm`: 546 KB raw (194 KB gzipped), zero imports.
+- 10 s stereo 48 kHz render (4 built-in parts, room, tape wobble, LUFS mastering): 1.27 s.
+- `web/index.html` is a bare page (Alda textarea, mix JSON, Check, Roll, Play) using Web Audio.
+
+For sampled playback in a browser, a five-notes-per-instrument SoundFont subset of the six band
+instruments (`Music Box`, `Reed Organ`, `Italian Accordion`, `Pizzicato Strings`, `Violin`, `Oboe`)
+measures ~810 KB raw (~660 KB gzipped) when deduplicating shared reed samples, or ~303 KB raw
+(~196 KB gzipped) for four core voices. GeneralUser GS License v2.0 permits repackaging the bank,
+but because some of its samples have unverified third-party provenance, any shipped web bank should
+either be supplied by the user or recorded from cleanly licensed (e.g. CC0) sources.
+
 ## Limits
 
 - Alda subset omits cram, alternate endings, instrument groups, named dynamics and general Lisp.
