@@ -137,7 +137,7 @@ img.punch { width: 100%; height: auto; margin-top: 8px; }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; align-content: start; }
 .tile.wide { grid-column: 1 / -1; }
 .tile .edroll { margin: 0; }
-.tile .edroll img { height: 220px; object-fit: cover; object-position: left; min-width: 520px; background: #faf7f0; }
+.tile .edroll img { height: auto; min-width: 520px; background: #faf7f0; }
 .tile > img { width: 100%; height: auto; border-radius: 10px; }
 .face { display: grid; place-items: center; height: 120px; padding: 12px; border-radius: 10px; background: var(--pad); border: 1px solid var(--rule); }
 .face canvas { width: 100%; height: 94px; }
