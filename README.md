@@ -2,7 +2,8 @@
 
 Written music for [Blood](https://blood-lang.org): a strict subset of Alda 2 as plain text, Standard
 MIDI in and out, harmony and mix checks, an SVG piano roll, five built-in voices, and a SoundFont 2
-player. It runs with Blood's own `audio`, `watch` and `std` packages and no C code of its own.
+player. Its library runs on Blood's own `audio` and `std` packages, its command line also uses
+`watch`, and it has no C code of its own.
 
 ![Piano roll of Danse macabre](docs/danse-roll.svg)
 
@@ -145,7 +146,8 @@ Music Library on the [Internet Archive](https://archive.org/details/317610415462
 
 ## WebAssembly
 
-The pure core (`parse`, `check`, `notes`, `roll`, and `render` with built-in voices) compiles to a
+The pure core (`parse`, `check`, `notes`, `roll`, `to_midi`, `render` with built-in voices, and
+`listen` on what it rendered) compiles to a
 standalone `wasm32-unknown-unknown` module with zero host imports:
 
 ```sh
@@ -155,7 +157,7 @@ node web/bench.mjs
 
 Measured with Blood 0.0.19 (`--release`) and Node 22:
 
-- `web/bandage.wasm`: 543 KB raw (193 KB gzipped), zero imports.
+- `docs/bandage.wasm` (built by `web/build.sh`): 602 KB raw (213 KB gzipped), zero imports.
 - 10 s stereo 48 kHz render (4 built-in parts, room, tape wobble, LUFS mastering): 1.27 s.
 - `web/index.html` is a bare page (Alda textarea, mix JSON, Check, Roll, Play) using Web Audio.
 

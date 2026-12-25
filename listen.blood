@@ -14,6 +14,8 @@ pub struct ListenReport {
     pub notes: u64
     pub checked: u64
     pub buried: u64
+    /// The buried notes, as indices into `Song.notes`.
+    pub buried_notes: Vec<u64>
     pub checked_parts: Vec<(str, u64)>
     pub buried_parts: Vec<(str, u64)>
     pub lufs: f64
@@ -103,6 +105,7 @@ pub fn listen(song: Song, wav: audio.Buffer) -> ListenReport {
     for _ in 0..song.notes.len() { powers.push(0.0) }
     let checked: u64 = 0
     let buried: u64 = 0
+    let buried_notes: Vec<u64> = []
 
     for ni in 0..song.notes.len() {
         let n = song.notes[ni]
@@ -144,6 +147,7 @@ pub fn listen(song: Song, wav: audio.Buffer) -> ListenReport {
         }
         if side_bad {
             buried += 1
+            buried_notes.push(ni)
             buried_parts = ls_inc_part(buried_parts, part.name.clone())
         }
     }
@@ -226,6 +230,7 @@ pub fn listen(song: Song, wav: audio.Buffer) -> ListenReport {
         notes: song.notes.len()
         checked
         buried
+        buried_notes
         checked_parts
         buried_parts
         lufs: stats.integrated_lufs.to_f64()

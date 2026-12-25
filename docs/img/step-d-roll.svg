@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640.00" height="322.00" viewBox="0 0 640.00 322.00">
+<rect x="0" y="0" width="640.00" height="322.00" fill="#faf7f0"/>
+<line x1="20.00" y1="261.00" x2="620.00" y2="261.00" stroke="#e8e2d4" stroke-width="1"/>
+<line x1="20.00" y1="254.00" x2="620.00" y2="254.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="247.00" x2="620.00" y2="247.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="240.00" x2="620.00" y2="240.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="233.00" x2="620.00" y2="233.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="226.00" x2="620.00" y2="226.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="219.00" x2="620.00" y2="219.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="212.00" x2="620.00" y2="212.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="205.00" x2="620.00" y2="205.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="198.00" x2="620.00" y2="198.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="191.00" x2="620.00" y2="191.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="184.00" x2="620.00" y2="184.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="177.00" x2="620.00" y2="177.00" stroke="#e8e2d4" stroke-width="1"/>
+<line x1="20.00" y1="170.00" x2="620.00" y2="170.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="163.00" x2="620.00" y2="163.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="156.00" x2="620.00" y2="156.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="149.00" x2="620.00" y2="149.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="142.00" x2="620.00" y2="142.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="135.00" x2="620.00" y2="135.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="128.00" x2="620.00" y2="128.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="121.00" x2="620.00" y2="121.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="114.00" x2="620.00" y2="114.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="107.00" x2="620.00" y2="107.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="100.00" x2="620.00" y2="100.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="93.00" x2="620.00" y2="93.00" stroke="#e8e2d4" stroke-width="1"/>
+<line x1="20.00" y1="86.00" x2="620.00" y2="86.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="79.00" x2="620.00" y2="79.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="72.00" x2="620.00" y2="72.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="65.00" x2="620.00" y2="65.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="58.00" x2="620.00" y2="58.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="51.00" x2="620.00" y2="51.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="44.00" x2="620.00" y2="44.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="37.00" x2="620.00" y2="37.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="30.00" x2="620.00" y2="30.00" stroke="#f0ece2" stroke-width="1"/>
+<rect class="note" x="20.00" y="89.85" width="70.00" height="6.30" rx="1.5" fill="#d9544d"><title>C5 0.00s</title></rect>
+<rect class="note" x="20.00" y="257.85" width="35.00" height="6.30" rx="1.5" fill="#3a7ca5"><title>C3 0.00s</title></rect>
+<rect class="note" x="55.00" y="145.85" width="35.00" height="6.30" rx="1.5" fill="#2f9e44"><title>E4 0.50s</title></rect>
+<rect class="note" x="55.00" y="124.85" width="35.00" height="6.30" rx="1.5" fill="#2f9e44"><title>G4 0.50s</title></rect>
+<rect class="note" x="90.00" y="89.85" width="35.00" height="6.30" rx="1.5" fill="#d9544d"><title>C5 1.00s</title></rect>
+<rect class="note" x="90.00" y="145.85" width="35.00" height="6.30" rx="1.5" fill="#2f9e44"><title>E4 1.00s</title></rect>
+<rect class="note" x="90.00" y="124.85" width="35.00" height="6.30" rx="1.5" fill="#2f9e44"><title>G4 1.00s</title></rect>
+<rect class="note" x="125.00" y="40.85" width="70.00" height="6.30" rx="1.5" fill="#d9544d"><title>G5 1.50s</title></rect>
+<rect class="note" x="125.00" y="257.85" width="35.00" height="6.30" rx="1.5" fill="#3a7ca5"><title>C3 1.50s</title></rect>
+<rect class="note" x="160.00" y="145.85" width="35.00" height="6.30" rx="1.5" fill="#2f9e44"><title>E4 2.00s</title></rect>
+<rect class="note" x="160.00" y="124.85" width="35.00" height="6.30" rx="1.5" fill="#2f9e44"><title>G4 2.00s</title></rect>
+<rect class="note" x="195.00" y="40.85" width="35.00" height="6.30" rx="1.5" fill="#d9544d"><title>G5 2.50s</title></rect>
+<rect class="note" x="195.00" y="145.85" width="35.00" height="6.30" rx="1.5" fill="#2f9e44"><title>E4 2.50s</title></rect>
+<rect class="note" x="195.00" y="124.85" width="35.00" height="6.30" rx="1.5" fill="#2f9e44"><title>G4 2.50s</title></rect>
+<rect class="note" x="230.00" y="26.85" width="70.00" height="6.30" rx="1.5" fill="#d9544d"><title>A5 3.00s</title></rect>
+<rect class="note" x="230.00" y="222.85" width="35.00" height="6.30" rx="1.5" fill="#3a7ca5"><title>F3 3.00s</title></rect>
+<rect class="note" x="265.00" y="138.85" width="35.00" height="6.30" rx="1.5" fill="#2f9e44"><title>F4 3.50s</title></rect>
+<rect class="note" x="265.00" y="110.85" width="35.00" height="6.30" rx="1.5" fill="#2f9e44"><title>A4 3.50s</title></rect>
+<rect class="note" x="300.00" y="26.85" width="35.00" height="6.30" rx="1.5" fill="#d9544d"><title>A5 4.00s</title></rect>
+<rect class="note" x="300.00" y="138.85" width="35.00" height="6.30" rx="1.5" fill="#2f9e44"><title>F4 4.00s</title></rect>
+<rect class="note" x="300.00" y="110.85" width="35.00" height="6.30" rx="1.5" fill="#2f9e44"><title>A4 4.00s</title></rect>
+<rect class="note" x="335.00" y="40.85" width="105.00" height="6.30" rx="1.5" fill="#d9544d"><title>G5 4.50s</title></rect>
+<rect class="note" x="335.00" y="257.85" width="35.00" height="6.30" rx="1.5" fill="#3a7ca5"><title>C3 4.50s</title></rect>
+<rect class="note" x="370.00" y="145.85" width="35.00" height="6.30" rx="1.5" fill="#2f9e44"><title>E4 5.00s</title></rect>
+<rect class="note" x="370.00" y="124.85" width="35.00" height="6.30" rx="1.5" fill="#2f9e44"><title>G4 5.00s</title></rect>
+<rect class="note" x="405.00" y="145.85" width="35.00" height="6.30" rx="1.5" fill="#2f9e44"><title>E4 5.50s</title></rect>
+<rect class="note" x="405.00" y="124.85" width="35.00" height="6.30" rx="1.5" fill="#2f9e44"><title>G4 5.50s</title></rect>
+<rect x="20.00" y="304.00" width="10" height="10" fill="#d9544d"/>
+<rect x="40.00" y="304.00" width="10" height="10" fill="#3a7ca5"/>
+<rect x="60.00" y="304.00" width="10" height="10" fill="#2f9e44"/>
+</svg>

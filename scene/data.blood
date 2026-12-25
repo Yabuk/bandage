@@ -1,0 +1,71 @@
+namespace scene
+
+// The notes as JSON for the page, with the ones `bandage listen` calls buried in each WAV.
+// `listen` reports totals per part, so each note is asked about on its own: a copy of the piece in
+// which every other note counts as percussion, whose pitch is never tested but still heard beside.
+
+priv fn lonely(song: bandage.Song, at: u64) -> bandage.Song {
+    let parts: Vec<bandage.Part> = []
+    for p in song.parts {
+        let q = p.clone()
+        q.percussion = true
+        parts.push(q)
+    }
+    let asked = song.notes[at]
+    let own = song.parts[asked.part.to_u64()].clone()
+    parts.push(own)
+    let notes = song.notes.clone()
+    let n = notes[at]
+    n.part = (parts.len() - 1).to_u32()
+    notes[at] = n
+    bandage.Song { parts, notes, tempo: song.tempo.clone(), metres: song.metres.clone(), marks: song.marks.clone(), chords: song.chords.clone() }
+}
+
+priv fn buried(song: bandage.Song, path: str) -> Vec<bool> needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, audio.Error } {
+    let wav = audio.decode_wav(std.sys.Fs.read(path.clone())?)?
+    let flags: Vec<bool> = []
+    let total: u64 = 0
+    for i in 0..song.notes.len() {
+        let n = song.notes[i]
+        if song.parts[n.part.to_u64()].percussion {
+            flags.push(false)
+            continue
+        }
+        let report = bandage.listen(lonely(song, i), wav)
+        flags.push(report.buried > 0)
+        total += report.buried
+    }
+    std.sys.Stdio.eprintln("$path: buried $total")
+    flags
+}
+
+priv fn thousandths(x: f64) -> str {
+    let v = (x * 1000.0).round().to_u64()
+    let frac = v % 1000
+    let pad = if frac < 10 { "00" } else if frac < 100 { "0" } else { "" }
+    "${v / 1000}.$pad$frac"
+}
+
+pub fn export_data(o: Options, song: bandage.Song) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, audio.Error } {
+    let good = buried(song, o.good)?
+    let hurt = buried(song, o.hurt)?
+    let out = "{\"length\":42,\"parts\":["
+    for i in 0..song.parts.len() {
+        if i > 0 { out.push(",") }
+        out.push("\"${song.parts[i].name}\"")
+    }
+    // part, start in seconds, length in seconds, MIDI note, buried as good, buried as hurt
+    out.push("],\"notes\":[")
+    let first = true
+    for i in 0..song.notes.len() {
+        let n = song.notes[i]
+        if song.parts[n.part.to_u64()].percussion { continue }
+        if !first { out.push(",") }
+        first = false
+        let g: u32 = if good[i] { 1 } else { 0 }
+        let h: u32 = if hurt[i] { 1 } else { 0 }
+        out.push("[${n.part},${thousandths(n.at)},${thousandths(n.length)},${n.midi},$g,$h]")
+    }
+    out.push("]}\n")
+    std.sys.write_text(o.out.clone(), out)?
+}

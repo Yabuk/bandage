@@ -1,0 +1,121 @@
+namespace scene
+
+// The pictures of the site: a music box, and a sticking plaster whose holes are the notes of
+// songs/danse.alda, read by bandage.
+//
+//   scene still  --at SECONDS [--look A] [--size WxH] --out FILE.png
+//   scene frames --from SECONDS --to SECONDS [--fps N] [--size WxH]     raw RGBA on stdout
+//   scene data   --good WAV --hurt WAV --out FILE.json                  notes and which are buried
+// All three read the piece from --song (default ../songs/danse.alda).
+
+pub struct Options {
+    command: str = "still"
+    song: str = "../songs/danse.alda"
+    out: str = "out/still.png"
+    good: str = ""
+    hurt: str = ""
+    look: str = "A"
+    at: f32 = 12.0
+    from: f32 = 0.0
+    to: f32 = 42.0
+    fps: f32 = 30.0
+    width: u32 = 1280
+    height: u32 = 720
+}
+
+priv fn number(s: str, fallback: f32) -> f32 { (std.num.parse_f64(s) ?? fallback.to_f64()).to_f32() }
+
+priv fn parse_args(args: [str]) -> Options {
+    let o = Options {}
+    if args.len() > 0 { o.command = args[0].clone() }
+    let i: u64 = 1
+    while i + 1 < args.len() {
+        let v = args[i + 1].clone()
+        match args[i] {
+            "--song" => { o.song = v }
+            "--out" => { o.out = v }
+            "--good" => { o.good = v }
+            "--hurt" => { o.hurt = v }
+            "--look" => { o.look = v }
+            "--at" => { o.at = number(v, 12.0) }
+            "--from" => { o.from = number(v, 0.0) }
+            "--to" => { o.to = number(v, 42.0) }
+            "--fps" => { o.fps = number(v, 30.0) }
+            "--size" => {
+                let x = v.find("x") ?? 0
+                if x > 0 {
+                    o.width = (std.text.parse_u64(v[0..x]) ?? 1280).to_u32()
+                    o.height = (std.text.parse_u64(v[x + 1..v.len()]) ?? 720).to_u32()
+                }
+            }
+            _ => {}
+        }
+        i += 2
+    }
+    o
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let o = parse_args(std.os.args())
+        try {
+            let text = std.sys.Fs.read_text(o.song.clone())?
+            let song = bandage.parse(text)?
+            if o.command == "data" {
+                export_data(o, song)?
+            } else {
+                provide { crimson.Gl, crimson.Desk } { shoot(o, song)? }
+            }
+            0
+        } catch {
+            crimson.GpuError { stage, message } => {
+                std.sys.Stdio.eprintln("scene: $stage: $message")
+                1
+            }
+            bandage.Trouble { line, column, message } => {
+                std.sys.Stdio.eprintln("scene: ${line}:${column}: $message")
+                1
+            }
+            std.sys.IoError { .. } => {
+                std.sys.Stdio.eprintln("scene: cannot read or write a file")
+                1
+            }
+            _ => {
+                std.sys.Stdio.eprintln("scene: could not read the piece or encode a picture")
+                1
+            }
+        }
+    }
+}
+
+priv fn shoot(o: Options, song: bandage.Song) needs { crimson.Gpu, std.sys.Fs, std.sys.Stdio } fails { crimson.GpuError, image.Error, std.sys.IoError } {
+    let device = crimson.Device.headless(.Fastest, false)?
+    let r = crimson.Renderer.new(crimson.Config { width: o.width, height: o.height, cascade_resolution: 4096 })?
+    let box = build(mut r, song, o.look)?
+    let cam = camera(o.look)
+    focus(mut r, o.look)
+    let dt: f32 = 1.0 / o.fps
+    let start = if o.command == "frames" { o.from } else { o.at }
+    // Let the temporal filter settle on the first picture.
+    pose(mut r, box, start)
+    for i in 0..48 {
+        r.render(cam, dt)
+        if i == 0 { r.cut() }
+        device.flush()
+    }
+    if o.command == "frames" {
+        let n = ((o.to - o.from) * o.fps + 0.5).to_u32()
+        for f in 0..n {
+            let t = o.from + f.to_f32() * dt
+            // Two passes per frame: the second sharpens what the first moved.
+            pose(mut r, box, t)
+            r.render(cam, dt)
+            r.render(cam, dt)
+            std.sys.Stdio.write_out(r.read_pixels())?
+        }
+    } else {
+        std.sys.Fs.write(o.out.clone(), r.screenshot()?)?
+    }
+    r.free()
+    device.close()
+}

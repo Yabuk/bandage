@@ -27,7 +27,8 @@ All notable changes to this project are documented in this file. The format is b
 - Audio measurement and `listen` checks: buried notes below the notation, integrated LUFS,
   true peak, clicks, unexplained silences and per-part bar levels.
 - A command line with `check`, `notes`, `midi`, `presets`, `wav`, `listen`, `roll` and `watch`,
-  and a WebAssembly build exposing the pure core through C-ABI exports.
+  and a WebAssembly build exposing the pure core through C-ABI exports, including MIDI output and
+  buried-note reporting.
 - A public Blood API: `parse`, `check`, `to_midi`, `from_midi`, `roll`, `parse_mix`, `render`,
   `listen`, and SoundFont loading and attachment.
 - A demo arrangement with plain, mixed and intentionally hurt mix files, a rendered piano roll

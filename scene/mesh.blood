@@ -1,0 +1,110 @@
+namespace scene
+
+// Shapes Crimson does not bring: boxes with soft edges, flat quads and tapered teeth.
+
+fn v3(x: f32, y: f32, z: f32) -> crimson.Vec3 { crimson.vec3(x, y, z) }
+
+fn clampf(x: f32, lo: f32, hi: f32) -> f32 { x.max(lo).min(hi) }
+
+fn smooth(a: f32, b: f32, x: f32) -> f32 {
+    let t = clampf((x - a) / (b - a), 0.0, 1.0)
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// A cheap, repeatable noise in 0..1 for whole-number cells.
+fn hash(x: i32, y: i32) -> f32 {
+    let h = x.to_i64() * 374761393 + y.to_i64() * 668265263
+    let a = (h % 2147483647 + 2147483647) % 2147483647
+    let b = (a / 8192 + 1) * 1274126177
+    let c = (a + b % 2147483647) % 2147483647
+    (c % 10007).to_f32() / 10007.0
+}
+
+/// Value noise, smooth between whole numbers.
+fn noise(x: f32, y: f32) -> f32 {
+    let xi = x.floor().to_i32()
+    let yi = y.floor().to_i32()
+    let fx = smooth(0.0, 1.0, x - x.floor())
+    let fy = smooth(0.0, 1.0, y - y.floor())
+    let a = hash(xi, yi)
+    let b = hash(xi + 1, yi)
+    let c = hash(xi, yi + 1)
+    let d = hash(xi + 1, yi + 1)
+    (a + (b - a) * fx) * (1.0 - fy) + (c + (d - c) * fx) * fy
+}
+
+/// A box of `size` whose edges are rounded with radius `bevel`; UVs are world units times `uv`.
+fn soft_box(size: crimson.Vec3, bevel: f32, uv: f32) -> crimson.MeshData {
+    let positions: Vec<crimson.Vec3> = []
+    let normals: Vec<crimson.Vec3> = []
+    let uvs: Vec<crimson.Vec2> = []
+    let indices: Vec<u32> = []
+    let h = [size.x * 0.5, size.y * 0.5, size.z * 0.5]
+    let k = bevel.min(h[0]).min(h[1]).min(h[2])
+    let inner = v3(h[0] - k, h[1] - k, h[2] - k)
+    // Grid lines along each axis: dense inside the rounded rim.
+    let steps: u32 = 6
+    for face in 0..6 {
+        let axis = face / 2
+        let sign: f32 = if face % 2 == 0 { 1.0 } else { -1.0 }
+        let ua: u64 = if axis == 0 { 2 } else { 0 }
+        let va: u64 = if axis == 1 { 2 } else { 1 }
+        let lines_u: Vec<f32> = []
+        let lines_v: Vec<f32> = []
+        for i in 0..=steps { lines_u.push(-h[ua] + k * i.to_f32() / steps.to_f32()) }
+        for i in 0..=steps { lines_u.push(h[ua] - k + k * i.to_f32() / steps.to_f32()) }
+        for i in 0..=steps { lines_v.push(-h[va] + k * i.to_f32() / steps.to_f32()) }
+        for i in 0..=steps { lines_v.push(h[va] - k + k * i.to_f32() / steps.to_f32()) }
+        let base = positions.len().to_u32()
+        let row = lines_u.len().to_u32()
+        for b in lines_v {
+            for a in lines_u {
+                let c = [0.0f32, 0.0, 0.0]
+                c[axis] = sign * h[axis]
+                c[ua] = a
+                c[va] = b
+                let p = v3(c[0], c[1], c[2])
+                let q = v3(clampf(p.x, -inner.x, inner.x), clampf(p.y, -inner.y, inner.y), clampf(p.z, -inner.z, inner.z))
+                let n = p.sub(q).normalize()
+                positions.push(q.add(n.scale(k)))
+                normals.push(n)
+                uvs.push(crimson.vec2((a + h[ua]) * uv, (b + h[va]) * uv))
+            }
+        }
+        let flip = (axis == 0 && sign > 0.0) || (axis == 1 && sign > 0.0) || (axis == 2 && sign < 0.0)
+        let rows = lines_v.len().to_u32()
+        for y in 0..rows - 1 {
+            for x in 0..row - 1 {
+                let a = base + y * row + x
+                if flip {
+                    indices.push(a)
+                    indices.push(a + row)
+                    indices.push(a + 1)
+                    indices.push(a + 1)
+                    indices.push(a + row)
+                    indices.push(a + row + 1)
+                } else {
+                    indices.push(a)
+                    indices.push(a + 1)
+                    indices.push(a + row)
+                    indices.push(a + 1)
+                    indices.push(a + row + 1)
+                    indices.push(a + row)
+                }
+            }
+        }
+    }
+    crimson.MeshData { positions, normals, uvs, indices }
+}
+
+/// A flat rectangle in the XZ plane, facing up, with the given UV corners.
+fn sheet(length: f32, width: f32, u0: f32, u1: f32, v0: f32, v1: f32) -> crimson.MeshData {
+    let hx = length * 0.5
+    let hz = width * 0.5
+    let positions: Vec<crimson.Vec3> = [v3(-hx, 0.0, -hz), v3(hx, 0.0, -hz), v3(-hx, 0.0, hz), v3(hx, 0.0, hz)]
+    let up = v3(0.0, 1.0, 0.0)
+    let normals: Vec<crimson.Vec3> = [up, up, up, up]
+    let uvs: Vec<crimson.Vec2> = [crimson.vec2(u0, v0), crimson.vec2(u1, v0), crimson.vec2(u0, v1), crimson.vec2(u1, v1)]
+    let indices: Vec<u32> = [0, 2, 1, 1, 2, 3]
+    crimson.MeshData { positions, normals, uvs, indices }
+}

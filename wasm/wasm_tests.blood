@@ -36,3 +36,23 @@ test "wasm exports check, list notes, draw roll, render PCM and report line/colu
     let emsg = std.text.from_utf8(err.view_of()[0..20].to_vec())?
     assert emsg.starts_with("2\t6\t")
 }
+
+test "wasm exports MIDI and names the buried notes of rendered sound" {
+    let alda = std.bytes.of_str("midi-celesta \"t\":\no5 c4 d4 e4")
+    let out: Vec<u8> = []
+    for _ in 0..8192 { out.push(0u8) }
+    let err: Vec<u8> = []
+    for _ in 0..256 { err.push(0u8) }
+
+    let rm = bandage_midi(alda, mut out, mut err)
+    assert rm > 0
+    assert std.text.from_utf8(out.view_of()[0..4].to_vec())? == "MThd"
+
+    // Silence has every note buried.
+    let pcm: Vec<f32> = []
+    for _ in 0..(48000u64 * 4) { pcm.push(0.0f32) }
+    let rl = bandage_listen(alda, pcm.view_of(), mut out, mut err)
+    assert rl > 0
+    let lost = std.text.from_utf8(out.view_of()[0..rl.to_u64()].to_vec())?
+    assert lost.starts_with("0\tt\tC5\n1\tt\tD5\n2\tt\tE5\n")
+}
