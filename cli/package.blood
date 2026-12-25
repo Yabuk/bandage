@@ -1,0 +1,11 @@
+Package {
+    name: "bandage-cli"
+    version: "0.1.0"
+    entry: "bandage.main"
+    ffi: Ffi { symbols: [] }
+    deps: [
+        Dep { name: "bandage", source: .Path { path: ".." }, caps: [.Fs] },
+        Dep { name: "audio", source: .Blood, caps: [.Fs] },
+        Dep { name: "watch", source: .Blood, caps: [.Clock, .Env, .Fs], allow_ffi: true },
+    ]
+}

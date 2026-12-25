@@ -1,6 +1,6 @@
 # bandage: written music for Blood
 
-A standalone Blood package built on `audio`, `watch` and `std`: write music in a strict subset of
+A standalone Blood library built on `audio` and `std` (the command line also uses `watch`): write music in a strict subset of
 Alda 2, check harmony and ranges, export/import Standard MIDI, draw an SVG piano roll, render to
 stereo 48 kHz WAV with built-in or SoundFont 2 voices, and measure the rendered audio against the
 notation.
@@ -38,7 +38,7 @@ Defaults: tempo 120, volume 54, quantization 90, pan 50.
     pub fn listen(song: Song, wav: audio.Buffer) -> ListenReport
     pub fn roll(song: Song) -> str
 
-All library functions are pure and deterministic; only `main.blood` performs file I/O.
+All library functions are pure and deterministic; only `cli/main.blood` performs file I/O.
 
 ## 3. MIDI
 

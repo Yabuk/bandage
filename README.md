@@ -6,22 +6,44 @@ player. It runs with Blood's own `audio`, `watch` and `std` packages and no C co
 
 ![Piano roll of Danse macabre](docs/danse-roll.svg)
 
+## Install
+
+Add the package to a Blood project with:
+
+```sh
+blood pkg add github:Yabuk/bandage@v0.1.0 --caps .Fs
+```
+
+Then add the grant for its `audio` dependency to `package.blood` or `workspace.blood` and run
+`blood pkg lock`:
+
+```blood
+grants: [
+    Grant { via: ["bandage", "audio"], caps: [.Fs] },
+]
+```
+
+## Versions
+
+The package is in `0.x`: a minor version may break the interface and says what changed in the
+changelog. A patch release only mends.
+
 ## Try it
 
 You need Blood 0.0.19 and Clang. From this folder, without any SoundFont:
 
 ```sh
 blood test .
-blood run --release -- check songs/danse.alda
-blood run --release -- wav songs/danse.alda danse.wav --mix songs/danse-plain.mix.json
-blood run --release -- listen songs/danse.alda danse.wav --mix songs/danse-plain.mix.json
-blood run --release -- roll songs/danse.alda danse.svg
+blood run bandage.main --release -- check songs/danse.alda
+blood run bandage.main --release -- wav songs/danse.alda danse.wav --mix songs/danse-plain.mix.json
+blood run bandage.main --release -- listen songs/danse.alda danse.wav --mix songs/danse-plain.mix.json
+blood run bandage.main --release -- roll songs/danse.alda danse.svg
 ```
 
 To see the mix check catch buried parts ("before and after the bandage"):
 
 ```sh
-blood run --release -- listen songs/danse.alda --mix songs/danse-hurt.mix.json
+blood run bandage.main --release -- listen songs/danse.alda --mix songs/danse-hurt.mix.json
 ```
 
 Commands:
@@ -88,7 +110,7 @@ Defaults follow Alda: tempo 120, volume 54, quantization 90, pan 50, octave 4.
 
 ## Using it from Blood
 
-Add `bandage` as a path dependency in `package.blood` or `workspace.blood`:
+With `bandage` installed (see [Install](#install)):
 
 ```blood
 let song = bandage.parse(text)?           // Song { parts, notes, tempo, metres, marks, chords }
@@ -101,7 +123,7 @@ let report = bandage.listen(song, wav)    // buried notes, LUFS, true peak, clic
 ```
 
 Parsing, checking, MIDI, roll generation, rendering, listening and SoundFont playback are pure and
-deterministic; only `main.blood` touches the filesystem.
+deterministic; only `cli/main.blood` touches the filesystem.
 
 ## SoundFonts and the demo
 
@@ -133,7 +155,7 @@ node web/bench.mjs
 
 Measured with Blood 0.0.19 (`--release`) and Node 22:
 
-- `web/bandage.wasm`: 546 KB raw (194 KB gzipped), zero imports.
+- `web/bandage.wasm`: 543 KB raw (193 KB gzipped), zero imports.
 - 10 s stereo 48 kHz render (4 built-in parts, room, tape wobble, LUFS mastering): 1.27 s.
 - `web/index.html` is a bare page (Alda textarea, mix JSON, Check, Roll, Play) using Web Audio.
 

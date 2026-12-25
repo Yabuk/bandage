@@ -1,13 +1,7 @@
 Package {
     name: "bandage"
     version: "0.1.0"
-    entry: "bandage.main"
-    ffi: Ffi { symbols: ["bandage_*"] }
     deps: [
         Dep { name: "audio", source: .Blood, caps: [.Fs] },
-        Dep { name: "watch", source: .Blood, caps: [.Clock, .Env, .Fs], allow_ffi: true },
-    ]
-    grants: [
-        Grant { via: ["watch", "walk"], caps: [.Env, .Fs], allow_ffi: true },
     ]
 }

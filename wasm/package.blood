@@ -1,0 +1,9 @@
+Package {
+    name: "bandage-wasm"
+    version: "0.1.0"
+    caps: [.Fs]
+    ffi: Ffi { symbols: ["bandage_*"] }
+    deps: [
+        Dep { name: "bandage", source: .Path { path: ".." }, caps: [.Fs] },
+    ]
+}

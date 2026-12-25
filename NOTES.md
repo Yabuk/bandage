@@ -18,8 +18,9 @@
 - `from_midi` preserves notes, tempo, metres, markers, chord text, programs, volume and pan. A
   MIDI note carries one duration, so quantization (`sounds` vs `length`) is not preserved; chord
   symbols read back have zero length.
-- `package.blood` declares an empty `ffi: Ffi { symbols: [] }` only so `main` may provide
-  `std.os.Libc`, which `watch.Watch.next_batch` requests; the package contains no C code.
+- The command line lives in `cli/package.blood`, which declares `ffi: Ffi { symbols: [] }` only so
+  its `main` may provide `std.os.Libc`, which `watch.Watch.next_batch` requests; neither package
+  contains C code.
 
 ## SoundFont 2 player
 
