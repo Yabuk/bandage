@@ -58,8 +58,8 @@ fn pitches(song: bandage.Song) -> Vec<i32> {
 fn lane(i: u64, count: u64) -> f32 { (i.to_f32() / (count - 1).to_f32() - 0.5) * 0.85 }
 
 /// A tooth reaching from its root towards -X, drooping onto the tape, with a nib at its tip.
-fn tooth_mesh(length: f32, drop: f32) -> crimson.MeshData {
-    let m = soft_box(v3(length, 0.016, 0.0145), 0.0035, 1.0)
+fn tooth_mesh(length: f32, drop: f32, width: f32) -> crimson.MeshData {
+    let m = soft_box(v3(length, 0.016, width), 0.0035, 1.0)
     for p in mut m.positions {
         let k = 0.5 - p.x / length
         p.x = p.x - length * 0.5
@@ -177,7 +177,9 @@ fn build(mut r: crimson.Renderer, song: bandage.Song, look: str) -> Box needs { 
         for n in song.notes {
             if n.midi == keys[i] && !song.parts[n.part.to_u64()].percussion { onsets.push(n.at.to_f32()) }
         }
-        let mesh = r.add_mesh(tooth_mesh(length, ROOT - HIGH - 0.024))
+        // A tune with few pitches gets a comb with few, broader teeth.
+        let width = (0.85 / (count - 1).to_f32() * 0.63).max(0.0145).min(0.045)
+        let mesh = r.add_mesh(tooth_mesh(length, ROOT - HIGH - 0.024, width))
         let entity = r.spawn(mesh, steel, level(anchor))
         teeth.push(Tooth { entity, anchor, length, onsets })
     }
