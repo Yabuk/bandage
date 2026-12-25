@@ -129,15 +129,27 @@ PKG
    cat > "$TMP/app/main.blood" <<'MAIN' &&
 namespace app
 
-pub fn main() -> u8 { 0 }
+pub fn main() -> u8 {
+    try { if bandage.parse("piano: c d e")?.notes.len() == 3 { 0 } else { 1 } } catch { _ => 1 }
+}
 MAIN
-   output="$(cd "$TMP/app" && blood pkg lock 2>&1 && blood check 2>&1)"
+   output="$(cd "$TMP/app" && blood pkg lock 2>&1 && blood run 2>&1)"
 then
-    pass "fetched and checked $NAME at ${COMMIT:0:12} through .Git"
+    pass "an empty package fetches and uses $NAME at ${COMMIT:0:12} through .Git"
 else
-    fail "fetched and checked $NAME at ${COMMIT:0:12} through .Git"
+    fail "an empty package fetches and uses $NAME at ${COMMIT:0:12} through .Git"
     printf '%s\n' "${output:-}" | tail -n 20 >&2
 fi
+
+# What people download, built from this commit.
+mkdir -p dist
+if output="$( { ./web/build.sh && cp web/bandage.wasm dist/ && blood build bandage.main --release -o dist/bandage-linux-x64; } 2>&1)"; then
+    pass "built ${ASSETS[*]}"
+else
+    fail "built ${ASSETS[*]}"
+    printf '%s\n' "$output" | tail -n 20 >&2
+fi
+if [ -n "$(git status --porcelain)" ]; then fail "the site has the same build as this commit (git status shows what differs)"; else pass "the site has the same build as this commit"; fi
 
 if [ "$MODE" = check ]; then
     exit "$FAILED"

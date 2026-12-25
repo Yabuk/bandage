@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented in this file. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
-[0.x versions](#versions).
+[0.x versions](README.md#versions).
 
 ## [Unreleased]
 
