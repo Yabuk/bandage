@@ -1,0 +1,71 @@
+{
+  "length_s": 42.0,
+  "lufs": -16.0,
+  "peak_db": -1.6,
+  "room": {
+    "kind": "small_wood",
+    "wet_db": -14.0
+  },
+  "tape": {
+    "depth": 0.65
+  },
+  "parts": {
+    "harmonium": {
+      "voice": "harmonium",
+      "gain_db": -15.5,
+      "pan": -0.34,
+      "offset_ms": [2.0, 7.0, 12.0, 4.0, 9.0, 13.0]
+    },
+    "tune": {
+      "voice": "celesta",
+      "gain_db": 0.0,
+      "pan": 0.10,
+      "cents": [3.0, -4.0, 2.0, -2.0, 5.0, -3.0, 0.0],
+      "offset_ms": [0.0, 4.0, 2.0, 5.0, 1.0, 3.0],
+      "accent_db": 1.0,
+      "ring_last": true
+    },
+    "fiddle": {
+      "voice": "accordion",
+      "gain_db": -14.0,
+      "pan": -0.26,
+      "offset_ms": [3.0, 7.0, 2.0, 6.0, 4.0]
+    },
+    "oboe": {
+      "voice": "harmonium",
+      "gain_db": -12.0,
+      "pan": 0.22,
+      "offset_ms": [3.0, 6.0, 2.0, 5.0]
+    },
+    "accordion": {
+      "voice": "accordion",
+      "gain_db": -16.5,
+      "pan": 0.38,
+      "offset_ms": [4.0, 9.0, 13.0, 3.0, 8.0, 12.0]
+    },
+    "bass": {
+      "voice": "bass",
+      "gain_db": -4.5,
+      "pan": -0.06,
+      "offset_ms": [0.0, 4.0, 2.0, 5.0, 1.0]
+    },
+    "bones": {
+      "voice": "clicks",
+      "gain_db": -4.0,
+      "pan": -0.16,
+      "offset_ms": [2.0, 5.0, 3.0, 6.0]
+    }
+  },
+  "cuts": [
+    {
+      "from": "clock",
+      "to": "stop",
+      "fade_ms": 14
+    },
+    {
+      "from": "cockcrow",
+      "to": "end",
+      "fade_ms": 1200
+    }
+  ]
+}

@@ -1,0 +1,539 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2904.78" height="784.00" viewBox="0 0 2904.78 784.00">
+<rect x="0" y="0" width="2904.78" height="784.00" fill="#faf7f0"/>
+<line x1="20.00" y1="723.00" x2="2884.78" y2="723.00" stroke="#e8e2d4" stroke-width="1"/>
+<line x1="20.00" y1="716.00" x2="2884.78" y2="716.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="709.00" x2="2884.78" y2="709.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="702.00" x2="2884.78" y2="702.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="695.00" x2="2884.78" y2="695.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="688.00" x2="2884.78" y2="688.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="681.00" x2="2884.78" y2="681.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="674.00" x2="2884.78" y2="674.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="667.00" x2="2884.78" y2="667.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="660.00" x2="2884.78" y2="660.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="653.00" x2="2884.78" y2="653.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="646.00" x2="2884.78" y2="646.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="639.00" x2="2884.78" y2="639.00" stroke="#e8e2d4" stroke-width="1"/>
+<line x1="20.00" y1="632.00" x2="2884.78" y2="632.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="625.00" x2="2884.78" y2="625.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="618.00" x2="2884.78" y2="618.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="611.00" x2="2884.78" y2="611.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="604.00" x2="2884.78" y2="604.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="597.00" x2="2884.78" y2="597.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="590.00" x2="2884.78" y2="590.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="583.00" x2="2884.78" y2="583.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="576.00" x2="2884.78" y2="576.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="569.00" x2="2884.78" y2="569.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="562.00" x2="2884.78" y2="562.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="555.00" x2="2884.78" y2="555.00" stroke="#e8e2d4" stroke-width="1"/>
+<line x1="20.00" y1="548.00" x2="2884.78" y2="548.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="541.00" x2="2884.78" y2="541.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="534.00" x2="2884.78" y2="534.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="527.00" x2="2884.78" y2="527.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="520.00" x2="2884.78" y2="520.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="513.00" x2="2884.78" y2="513.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="506.00" x2="2884.78" y2="506.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="499.00" x2="2884.78" y2="499.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="492.00" x2="2884.78" y2="492.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="485.00" x2="2884.78" y2="485.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="478.00" x2="2884.78" y2="478.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="471.00" x2="2884.78" y2="471.00" stroke="#e8e2d4" stroke-width="1"/>
+<line x1="20.00" y1="464.00" x2="2884.78" y2="464.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="457.00" x2="2884.78" y2="457.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="450.00" x2="2884.78" y2="450.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="443.00" x2="2884.78" y2="443.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="436.00" x2="2884.78" y2="436.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="429.00" x2="2884.78" y2="429.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="422.00" x2="2884.78" y2="422.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="415.00" x2="2884.78" y2="415.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="408.00" x2="2884.78" y2="408.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="401.00" x2="2884.78" y2="401.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="394.00" x2="2884.78" y2="394.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="387.00" x2="2884.78" y2="387.00" stroke="#e8e2d4" stroke-width="1"/>
+<line x1="20.00" y1="380.00" x2="2884.78" y2="380.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="373.00" x2="2884.78" y2="373.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="366.00" x2="2884.78" y2="366.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="359.00" x2="2884.78" y2="359.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="352.00" x2="2884.78" y2="352.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="345.00" x2="2884.78" y2="345.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="338.00" x2="2884.78" y2="338.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="331.00" x2="2884.78" y2="331.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="324.00" x2="2884.78" y2="324.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="317.00" x2="2884.78" y2="317.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="310.00" x2="2884.78" y2="310.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="303.00" x2="2884.78" y2="303.00" stroke="#e8e2d4" stroke-width="1"/>
+<line x1="20.00" y1="296.00" x2="2884.78" y2="296.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="289.00" x2="2884.78" y2="289.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="282.00" x2="2884.78" y2="282.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="275.00" x2="2884.78" y2="275.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="268.00" x2="2884.78" y2="268.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="261.00" x2="2884.78" y2="261.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="254.00" x2="2884.78" y2="254.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="247.00" x2="2884.78" y2="247.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="240.00" x2="2884.78" y2="240.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="233.00" x2="2884.78" y2="233.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="226.00" x2="2884.78" y2="226.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="219.00" x2="2884.78" y2="219.00" stroke="#e8e2d4" stroke-width="1"/>
+<line x1="20.00" y1="212.00" x2="2884.78" y2="212.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="205.00" x2="2884.78" y2="205.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="198.00" x2="2884.78" y2="198.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="191.00" x2="2884.78" y2="191.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="184.00" x2="2884.78" y2="184.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="177.00" x2="2884.78" y2="177.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="170.00" x2="2884.78" y2="170.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="163.00" x2="2884.78" y2="163.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="156.00" x2="2884.78" y2="156.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="149.00" x2="2884.78" y2="149.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="142.00" x2="2884.78" y2="142.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="135.00" x2="2884.78" y2="135.00" stroke="#e8e2d4" stroke-width="1"/>
+<line x1="20.00" y1="128.00" x2="2884.78" y2="128.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="121.00" x2="2884.78" y2="121.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="114.00" x2="2884.78" y2="114.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="107.00" x2="2884.78" y2="107.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="100.00" x2="2884.78" y2="100.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="93.00" x2="2884.78" y2="93.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="86.00" x2="2884.78" y2="86.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="79.00" x2="2884.78" y2="79.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="72.00" x2="2884.78" y2="72.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="65.00" x2="2884.78" y2="65.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="58.00" x2="2884.78" y2="58.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="51.00" x2="2884.78" y2="51.00" stroke="#e8e2d4" stroke-width="1"/>
+<line x1="20.00" y1="44.00" x2="2884.78" y2="44.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="37.00" x2="2884.78" y2="37.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="30.00" x2="2884.78" y2="30.00" stroke="#f0ece2" stroke-width="1"/>
+<line x1="20.00" y1="22.00" x2="20.00" y2="764.00" stroke="#8c8375" stroke-width="1" stroke-dasharray="4 4"/>
+<line x1="486.67" y1="22.00" x2="486.67" y2="764.00" stroke="#8c8375" stroke-width="1" stroke-dasharray="4 4"/>
+<line x1="786.67" y1="22.00" x2="786.67" y2="764.00" stroke="#8c8375" stroke-width="1" stroke-dasharray="4 4"/>
+<line x1="1346.67" y1="22.00" x2="1346.67" y2="764.00" stroke="#8c8375" stroke-width="1" stroke-dasharray="4 4"/>
+<line x1="2031.45" y1="22.00" x2="2031.45" y2="764.00" stroke="#8c8375" stroke-width="1" stroke-dasharray="4 4"/>
+<line x1="2101.45" y1="22.00" x2="2101.45" y2="764.00" stroke="#8c8375" stroke-width="1" stroke-dasharray="4 4"/>
+<line x1="2451.45" y1="22.00" x2="2451.45" y2="764.00" stroke="#8c8375" stroke-width="1" stroke-dasharray="4 4"/>
+<line x1="2951.45" y1="22.00" x2="2951.45" y2="764.00" stroke="#8c8375" stroke-width="1" stroke-dasharray="4 4"/>
+<rect class="note" x="20.00" y="201.85" width="38.89" height="6.30" rx="1.5" fill="#3a7ca5"><title>D5 0.00s</title></rect>
+<rect class="note" x="20.00" y="453.85" width="116.67" height="6.30" rx="1.5" fill="#2b8a8a"><title>D2 0.00s</title></rect>
+<rect class="note" x="58.89" y="201.85" width="38.89" height="6.30" rx="1.5" fill="#3a7ca5"><title>D5 0.56s</title></rect>
+<rect class="note" x="58.89" y="719.85" width="38.89" height="6.30" rx="1.5" fill="#d9544d"><title>C-1 0.56s</title></rect>
+<rect class="note" x="97.78" y="201.85" width="38.89" height="6.30" rx="1.5" fill="#3a7ca5"><title>D5 1.11s</title></rect>
+<rect class="note" x="97.78" y="712.85" width="38.89" height="6.30" rx="1.5" fill="#d9544d"><title>C#-1 1.11s</title></rect>
+<rect class="note" x="136.67" y="341.85" width="116.67" height="6.30" rx="1.5" fill="#d9544d"><title>F#3 1.67s</title></rect>
+<rect class="note" x="136.67" y="320.85" width="116.67" height="6.30" rx="1.5" fill="#d9544d"><title>A3 1.67s</title></rect>
+<rect class="note" x="136.67" y="285.85" width="116.67" height="6.30" rx="1.5" fill="#d9544d"><title>D4 1.67s</title></rect>
+<rect class="note" x="136.67" y="201.85" width="38.89" height="6.30" rx="1.5" fill="#3a7ca5"><title>D5 1.67s</title></rect>
+<rect class="note" x="136.67" y="453.85" width="116.67" height="6.30" rx="1.5" fill="#2b8a8a"><title>D2 1.67s</title></rect>
+<rect class="note" x="175.56" y="201.85" width="38.89" height="6.30" rx="1.5" fill="#3a7ca5"><title>D5 2.22s</title></rect>
+<rect class="note" x="175.56" y="719.85" width="38.89" height="6.30" rx="1.5" fill="#d9544d"><title>C-1 2.22s</title></rect>
+<rect class="note" x="214.44" y="201.85" width="38.89" height="6.30" rx="1.5" fill="#3a7ca5"><title>D5 2.78s</title></rect>
+<rect class="note" x="214.44" y="712.85" width="38.89" height="6.30" rx="1.5" fill="#d9544d"><title>C#-1 2.78s</title></rect>
+<rect class="note" x="253.33" y="341.85" width="116.67" height="6.30" rx="1.5" fill="#d9544d"><title>F#3 3.33s</title></rect>
+<rect class="note" x="253.33" y="320.85" width="116.67" height="6.30" rx="1.5" fill="#d9544d"><title>A3 3.33s</title></rect>
+<rect class="note" x="253.33" y="285.85" width="116.67" height="6.30" rx="1.5" fill="#d9544d"><title>D4 3.33s</title></rect>
+<rect class="note" x="253.33" y="201.85" width="38.89" height="6.30" rx="1.5" fill="#3a7ca5"><title>D5 3.33s</title></rect>
+<rect class="note" x="253.33" y="453.85" width="116.67" height="6.30" rx="1.5" fill="#2b8a8a"><title>D2 3.33s</title></rect>
+<rect class="note" x="292.22" y="201.85" width="38.89" height="6.30" rx="1.5" fill="#3a7ca5"><title>D5 3.89s</title></rect>
+<rect class="note" x="292.22" y="719.85" width="38.89" height="6.30" rx="1.5" fill="#d9544d"><title>C-1 3.89s</title></rect>
+<rect class="note" x="331.11" y="201.85" width="38.89" height="6.30" rx="1.5" fill="#3a7ca5"><title>D5 4.44s</title></rect>
+<rect class="note" x="331.11" y="712.85" width="38.89" height="6.30" rx="1.5" fill="#d9544d"><title>C#-1 4.44s</title></rect>
+<rect class="note" x="370.00" y="341.85" width="116.67" height="6.30" rx="1.5" fill="#d9544d"><title>F#3 5.00s</title></rect>
+<rect class="note" x="370.00" y="320.85" width="116.67" height="6.30" rx="1.5" fill="#d9544d"><title>A3 5.00s</title></rect>
+<rect class="note" x="370.00" y="285.85" width="116.67" height="6.30" rx="1.5" fill="#d9544d"><title>D4 5.00s</title></rect>
+<rect class="note" x="370.00" y="201.85" width="38.89" height="6.30" rx="1.5" fill="#3a7ca5"><title>D5 5.00s</title></rect>
+<rect class="note" x="370.00" y="453.85" width="116.67" height="6.30" rx="1.5" fill="#2b8a8a"><title>D2 5.00s</title></rect>
+<rect class="note" x="408.89" y="201.85" width="38.89" height="6.30" rx="1.5" fill="#3a7ca5"><title>D5 5.56s</title></rect>
+<rect class="note" x="408.89" y="719.85" width="38.89" height="6.30" rx="1.5" fill="#d9544d"><title>C-1 5.56s</title></rect>
+<rect class="note" x="447.78" y="201.85" width="38.89" height="6.30" rx="1.5" fill="#3a7ca5"><title>D5 6.11s</title></rect>
+<rect class="note" x="447.78" y="712.85" width="38.89" height="6.30" rx="1.5" fill="#d9544d"><title>C#-1 6.11s</title></rect>
+<rect class="note" x="486.67" y="236.85" width="75.00" height="6.30" rx="1.5" fill="#2f9e44"><title>A4 6.67s</title></rect>
+<rect class="note" x="486.67" y="194.85" width="75.00" height="6.30" rx="1.5" fill="#2f9e44"><title>D#5 6.67s</title></rect>
+<rect class="note" x="486.67" y="418.85" width="50.00" height="6.30" rx="1.5" fill="#2b8a8a"><title>G2 6.67s</title></rect>
+<rect class="note" x="561.67" y="250.85" width="75.00" height="6.30" rx="1.5" fill="#2f9e44"><title>G4 7.74s</title></rect>
+<rect class="note" x="561.67" y="201.85" width="75.00" height="6.30" rx="1.5" fill="#2f9e44"><title>D5 7.74s</title></rect>
+<rect class="note" x="561.67" y="453.85" width="50.00" height="6.30" rx="1.5" fill="#2b8a8a"><title>D2 7.74s</title></rect>
+<rect class="note" x="636.67" y="236.85" width="12.50" height="6.30" rx="1.5" fill="#2f9e44"><title>A4 8.81s</title></rect>
+<rect class="note" x="636.67" y="194.85" width="12.50" height="6.30" rx="1.5" fill="#2f9e44"><title>D#5 8.81s</title></rect>
+<rect class="note" x="649.17" y="152.85" width="12.50" height="6.30" rx="1.5" fill="#2f9e44"><title>A5 8.99s</title></rect>
+<rect class="note" x="649.17" y="110.85" width="12.50" height="6.30" rx="1.5" fill="#2f9e44"><title>D#6 8.99s</title></rect>
+<rect class="note" x="661.67" y="68.85" width="25.00" height="6.30" rx="1.5" fill="#2f9e44"><title>A6 9.17s</title></rect>
+<rect class="note" x="661.67" y="26.85" width="25.00" height="6.30" rx="1.5" fill="#2f9e44"><title>D#7 9.17s</title></rect>
+<rect class="note" x="686.67" y="418.85" width="25.00" height="6.30" rx="1.5" fill="#2b8a8a"><title>G2 9.52s</title></rect>
+<rect class="note" x="711.67" y="236.85" width="25.00" height="6.30" rx="1.5" fill="#2f9e44"><title>A4 9.88s</title></rect>
+<rect class="note" x="711.67" y="194.85" width="25.00" height="6.30" rx="1.5" fill="#2f9e44"><title>D#5 9.88s</title></rect>
+<rect class="note" x="711.67" y="418.85" width="25.00" height="6.30" rx="1.5" fill="#2b8a8a"><title>G2 9.88s</title></rect>
+<rect class="note" x="761.67" y="341.85" width="25.00" height="6.30" rx="1.5" fill="#d9544d"><title>F#3 10.60s</title></rect>
+<rect class="note" x="761.67" y="320.85" width="25.00" height="6.30" rx="1.5" fill="#d9544d"><title>A3 10.60s</title></rect>
+<rect class="note" x="761.67" y="285.85" width="25.00" height="6.30" rx="1.5" fill="#d9544d"><title>D4 10.60s</title></rect>
+<rect class="note" x="761.67" y="285.85" width="25.00" height="6.30" rx="1.5" fill="#2f9e44"><title>D4 10.60s</title></rect>
+<rect class="note" x="761.67" y="257.85" width="25.00" height="6.30" rx="1.5" fill="#2f9e44"><title>F#4 10.60s</title></rect>
+<rect class="note" x="761.67" y="236.85" width="25.00" height="6.30" rx="1.5" fill="#2f9e44"><title>A4 10.60s</title></rect>
+<rect class="note" x="761.67" y="453.85" width="25.00" height="6.30" rx="1.5" fill="#2b8a8a"><title>D2 10.60s</title></rect>
+<rect class="note" x="786.67" y="313.85" width="70.00" height="6.30" rx="1.5" fill="#d9544d"><title>A#3 10.95s</title></rect>
+<rect class="note" x="786.67" y="285.85" width="70.00" height="6.30" rx="1.5" fill="#d9544d"><title>D4 10.95s</title></rect>
+<rect class="note" x="786.67" y="250.85" width="70.00" height="6.30" rx="1.5" fill="#d9544d"><title>G4 10.95s</title></rect>
+<rect class="note" x="786.67" y="166.85" width="23.33" height="6.30" rx="1.5" fill="#3a7ca5"><title>G5 10.95s</title></rect>
+<rect class="note" x="786.67" y="418.85" width="46.67" height="6.30" rx="1.5" fill="#2b8a8a"><title>G2 10.95s</title></rect>
+<rect class="note" x="810.00" y="166.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>G5 11.29s</title></rect>
+<rect class="note" x="810.00" y="250.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>G4 11.29s</title></rect>
+<rect class="note" x="810.00" y="229.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>A#4 11.29s</title></rect>
+<rect class="note" x="810.00" y="201.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>D5 11.29s</title></rect>
+<rect class="note" x="810.00" y="719.85" width="23.33" height="6.30" rx="1.5" fill="#d9544d"><title>C-1 11.29s</title></rect>
+<rect class="note" x="821.67" y="145.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>A#5 11.45s</title></rect>
+<rect class="note" x="833.33" y="166.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>G5 11.62s</title></rect>
+<rect class="note" x="833.33" y="250.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>G4 11.62s</title></rect>
+<rect class="note" x="833.33" y="229.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>A#4 11.62s</title></rect>
+<rect class="note" x="833.33" y="201.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>D5 11.62s</title></rect>
+<rect class="note" x="833.33" y="712.85" width="23.33" height="6.30" rx="1.5" fill="#d9544d"><title>C#-1 11.62s</title></rect>
+<rect class="note" x="845.00" y="152.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>A5 11.79s</title></rect>
+<rect class="note" x="856.67" y="313.85" width="70.00" height="6.30" rx="1.5" fill="#d9544d"><title>A#3 11.95s</title></rect>
+<rect class="note" x="856.67" y="285.85" width="70.00" height="6.30" rx="1.5" fill="#d9544d"><title>D4 11.95s</title></rect>
+<rect class="note" x="856.67" y="250.85" width="70.00" height="6.30" rx="1.5" fill="#d9544d"><title>G4 11.95s</title></rect>
+<rect class="note" x="856.67" y="145.85" width="23.33" height="6.30" rx="1.5" fill="#3a7ca5"><title>A#5 11.95s</title></rect>
+<rect class="note" x="856.67" y="369.85" width="46.67" height="6.30" rx="1.5" fill="#2b8a8a"><title>D3 11.95s</title></rect>
+<rect class="note" x="880.00" y="152.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>A5 12.29s</title></rect>
+<rect class="note" x="880.00" y="250.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>G4 12.29s</title></rect>
+<rect class="note" x="880.00" y="229.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>A#4 12.29s</title></rect>
+<rect class="note" x="880.00" y="201.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>D5 12.29s</title></rect>
+<rect class="note" x="880.00" y="719.85" width="23.33" height="6.30" rx="1.5" fill="#d9544d"><title>C-1 12.29s</title></rect>
+<rect class="note" x="891.67" y="145.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>A#5 12.45s</title></rect>
+<rect class="note" x="903.33" y="166.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>G5 12.62s</title></rect>
+<rect class="note" x="903.33" y="250.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>G4 12.62s</title></rect>
+<rect class="note" x="903.33" y="229.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>A#4 12.62s</title></rect>
+<rect class="note" x="903.33" y="201.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>D5 12.62s</title></rect>
+<rect class="note" x="903.33" y="712.85" width="23.33" height="6.30" rx="1.5" fill="#d9544d"><title>C#-1 12.62s</title></rect>
+<rect class="note" x="915.00" y="152.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>A5 12.79s</title></rect>
+<rect class="note" x="926.67" y="313.85" width="70.00" height="6.30" rx="1.5" fill="#d9544d"><title>A#3 12.95s</title></rect>
+<rect class="note" x="926.67" y="285.85" width="70.00" height="6.30" rx="1.5" fill="#d9544d"><title>D4 12.95s</title></rect>
+<rect class="note" x="926.67" y="250.85" width="70.00" height="6.30" rx="1.5" fill="#d9544d"><title>G4 12.95s</title></rect>
+<rect class="note" x="926.67" y="152.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>A5 12.95s</title></rect>
+<rect class="note" x="926.67" y="418.85" width="46.67" height="6.30" rx="1.5" fill="#2b8a8a"><title>G2 12.95s</title></rect>
+<rect class="note" x="938.33" y="166.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>G5 13.12s</title></rect>
+<rect class="note" x="950.00" y="166.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>G5 13.29s</title></rect>
+<rect class="note" x="950.00" y="250.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>G4 13.29s</title></rect>
+<rect class="note" x="950.00" y="229.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>A#4 13.29s</title></rect>
+<rect class="note" x="950.00" y="201.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>D5 13.29s</title></rect>
+<rect class="note" x="950.00" y="719.85" width="23.33" height="6.30" rx="1.5" fill="#d9544d"><title>C-1 13.29s</title></rect>
+<rect class="note" x="961.67" y="145.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>A#5 13.45s</title></rect>
+<rect class="note" x="973.33" y="166.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>G5 13.62s</title></rect>
+<rect class="note" x="973.33" y="250.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>G4 13.62s</title></rect>
+<rect class="note" x="973.33" y="229.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>A#4 13.62s</title></rect>
+<rect class="note" x="973.33" y="201.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>D5 13.62s</title></rect>
+<rect class="note" x="973.33" y="712.85" width="23.33" height="6.30" rx="1.5" fill="#d9544d"><title>C#-1 13.62s</title></rect>
+<rect class="note" x="985.00" y="152.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>A5 13.79s</title></rect>
+<rect class="note" x="996.67" y="313.85" width="70.00" height="6.30" rx="1.5" fill="#d9544d"><title>A#3 13.95s</title></rect>
+<rect class="note" x="996.67" y="285.85" width="70.00" height="6.30" rx="1.5" fill="#d9544d"><title>D4 13.95s</title></rect>
+<rect class="note" x="996.67" y="250.85" width="70.00" height="6.30" rx="1.5" fill="#d9544d"><title>G4 13.95s</title></rect>
+<rect class="note" x="996.67" y="145.85" width="23.33" height="6.30" rx="1.5" fill="#3a7ca5"><title>A#5 13.95s</title></rect>
+<rect class="note" x="996.67" y="369.85" width="46.67" height="6.30" rx="1.5" fill="#2b8a8a"><title>D3 13.95s</title></rect>
+<rect class="note" x="1020.00" y="152.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>A5 14.29s</title></rect>
+<rect class="note" x="1020.00" y="250.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>G4 14.29s</title></rect>
+<rect class="note" x="1020.00" y="229.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>A#4 14.29s</title></rect>
+<rect class="note" x="1020.00" y="201.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>D5 14.29s</title></rect>
+<rect class="note" x="1020.00" y="719.85" width="23.33" height="6.30" rx="1.5" fill="#d9544d"><title>C-1 14.29s</title></rect>
+<rect class="note" x="1031.67" y="145.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>A#5 14.45s</title></rect>
+<rect class="note" x="1043.33" y="166.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>G5 14.62s</title></rect>
+<rect class="note" x="1043.33" y="250.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>G4 14.62s</title></rect>
+<rect class="note" x="1043.33" y="229.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>A#4 14.62s</title></rect>
+<rect class="note" x="1043.33" y="201.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>D5 14.62s</title></rect>
+<rect class="note" x="1043.33" y="712.85" width="23.33" height="6.30" rx="1.5" fill="#d9544d"><title>C#-1 14.62s</title></rect>
+<rect class="note" x="1055.00" y="152.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>A5 14.79s</title></rect>
+<rect class="note" x="1066.67" y="327.85" width="70.00" height="6.30" rx="1.5" fill="#d9544d"><title>G#3 14.95s</title></rect>
+<rect class="note" x="1066.67" y="299.85" width="70.00" height="6.30" rx="1.5" fill="#d9544d"><title>C4 14.95s</title></rect>
+<rect class="note" x="1066.67" y="278.85" width="70.00" height="6.30" rx="1.5" fill="#d9544d"><title>D#4 14.95s</title></rect>
+<rect class="note" x="1066.67" y="159.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>G#5 14.95s</title></rect>
+<rect class="note" x="1066.67" y="383.85" width="46.67" height="6.30" rx="1.5" fill="#2b8a8a"><title>C3 14.95s</title></rect>
+<rect class="note" x="1090.00" y="159.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>G#5 15.29s</title></rect>
+<rect class="note" x="1090.00" y="243.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>G#4 15.29s</title></rect>
+<rect class="note" x="1090.00" y="215.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>C5 15.29s</title></rect>
+<rect class="note" x="1090.00" y="194.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>D#5 15.29s</title></rect>
+<rect class="note" x="1090.00" y="719.85" width="23.33" height="6.30" rx="1.5" fill="#d9544d"><title>C-1 15.29s</title></rect>
+<rect class="note" x="1101.67" y="131.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>C6 15.45s</title></rect>
+<rect class="note" x="1113.33" y="159.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>G#5 15.62s</title></rect>
+<rect class="note" x="1113.33" y="243.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>G#4 15.62s</title></rect>
+<rect class="note" x="1113.33" y="215.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>C5 15.62s</title></rect>
+<rect class="note" x="1113.33" y="194.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>D#5 15.62s</title></rect>
+<rect class="note" x="1113.33" y="712.85" width="23.33" height="6.30" rx="1.5" fill="#d9544d"><title>C#-1 15.62s</title></rect>
+<rect class="note" x="1125.00" y="145.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>A#5 15.79s</title></rect>
+<rect class="note" x="1136.67" y="327.85" width="70.00" height="6.30" rx="1.5" fill="#d9544d"><title>G#3 15.95s</title></rect>
+<rect class="note" x="1136.67" y="299.85" width="70.00" height="6.30" rx="1.5" fill="#d9544d"><title>C4 15.95s</title></rect>
+<rect class="note" x="1136.67" y="278.85" width="70.00" height="6.30" rx="1.5" fill="#d9544d"><title>D#4 15.95s</title></rect>
+<rect class="note" x="1136.67" y="131.85" width="23.33" height="6.30" rx="1.5" fill="#3a7ca5"><title>C6 15.95s</title></rect>
+<rect class="note" x="1136.67" y="411.85" width="46.67" height="6.30" rx="1.5" fill="#2b8a8a"><title>G#2 15.95s</title></rect>
+<rect class="note" x="1160.00" y="145.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>A#5 16.29s</title></rect>
+<rect class="note" x="1160.00" y="243.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>G#4 16.29s</title></rect>
+<rect class="note" x="1160.00" y="215.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>C5 16.29s</title></rect>
+<rect class="note" x="1160.00" y="194.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>D#5 16.29s</title></rect>
+<rect class="note" x="1160.00" y="719.85" width="23.33" height="6.30" rx="1.5" fill="#d9544d"><title>C-1 16.29s</title></rect>
+<rect class="note" x="1171.67" y="131.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>C6 16.45s</title></rect>
+<rect class="note" x="1183.33" y="159.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>G#5 16.62s</title></rect>
+<rect class="note" x="1183.33" y="243.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>G#4 16.62s</title></rect>
+<rect class="note" x="1183.33" y="215.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>C5 16.62s</title></rect>
+<rect class="note" x="1183.33" y="194.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>D#5 16.62s</title></rect>
+<rect class="note" x="1183.33" y="712.85" width="23.33" height="6.30" rx="1.5" fill="#d9544d"><title>C#-1 16.62s</title></rect>
+<rect class="note" x="1195.00" y="131.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>C6 16.79s</title></rect>
+<rect class="note" x="1206.67" y="327.85" width="70.00" height="6.30" rx="1.5" fill="#d9544d"><title>G#3 16.95s</title></rect>
+<rect class="note" x="1206.67" y="299.85" width="70.00" height="6.30" rx="1.5" fill="#d9544d"><title>C4 16.95s</title></rect>
+<rect class="note" x="1206.67" y="278.85" width="70.00" height="6.30" rx="1.5" fill="#d9544d"><title>D#4 16.95s</title></rect>
+<rect class="note" x="1206.67" y="145.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>A#5 16.95s</title></rect>
+<rect class="note" x="1206.67" y="383.85" width="46.67" height="6.30" rx="1.5" fill="#2b8a8a"><title>C3 16.95s</title></rect>
+<rect class="note" x="1218.33" y="159.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>G#5 17.12s</title></rect>
+<rect class="note" x="1230.00" y="159.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>G#5 17.29s</title></rect>
+<rect class="note" x="1230.00" y="243.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>G#4 17.29s</title></rect>
+<rect class="note" x="1230.00" y="215.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>C5 17.29s</title></rect>
+<rect class="note" x="1230.00" y="194.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>D#5 17.29s</title></rect>
+<rect class="note" x="1230.00" y="719.85" width="23.33" height="6.30" rx="1.5" fill="#d9544d"><title>C-1 17.29s</title></rect>
+<rect class="note" x="1241.67" y="131.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>C6 17.45s</title></rect>
+<rect class="note" x="1253.33" y="159.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>G#5 17.62s</title></rect>
+<rect class="note" x="1253.33" y="243.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>G#4 17.62s</title></rect>
+<rect class="note" x="1253.33" y="215.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>C5 17.62s</title></rect>
+<rect class="note" x="1253.33" y="194.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>D#5 17.62s</title></rect>
+<rect class="note" x="1253.33" y="712.85" width="23.33" height="6.30" rx="1.5" fill="#d9544d"><title>C#-1 17.62s</title></rect>
+<rect class="note" x="1265.00" y="145.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>A#5 17.79s</title></rect>
+<rect class="note" x="1276.67" y="327.85" width="70.00" height="6.30" rx="1.5" fill="#d9544d"><title>G#3 17.95s</title></rect>
+<rect class="note" x="1276.67" y="299.85" width="70.00" height="6.30" rx="1.5" fill="#d9544d"><title>C4 17.95s</title></rect>
+<rect class="note" x="1276.67" y="278.85" width="70.00" height="6.30" rx="1.5" fill="#d9544d"><title>D#4 17.95s</title></rect>
+<rect class="note" x="1276.67" y="131.85" width="23.33" height="6.30" rx="1.5" fill="#3a7ca5"><title>C6 17.95s</title></rect>
+<rect class="note" x="1276.67" y="411.85" width="46.67" height="6.30" rx="1.5" fill="#2b8a8a"><title>G#2 17.95s</title></rect>
+<rect class="note" x="1300.00" y="159.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>G#5 18.29s</title></rect>
+<rect class="note" x="1300.00" y="243.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>G#4 18.29s</title></rect>
+<rect class="note" x="1300.00" y="215.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>C5 18.29s</title></rect>
+<rect class="note" x="1300.00" y="194.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>D#5 18.29s</title></rect>
+<rect class="note" x="1300.00" y="719.85" width="23.33" height="6.30" rx="1.5" fill="#d9544d"><title>C-1 18.29s</title></rect>
+<rect class="note" x="1311.67" y="131.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>C6 18.45s</title></rect>
+<rect class="note" x="1323.33" y="145.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>A#5 18.62s</title></rect>
+<rect class="note" x="1323.33" y="243.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>G#4 18.62s</title></rect>
+<rect class="note" x="1323.33" y="215.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>C5 18.62s</title></rect>
+<rect class="note" x="1323.33" y="194.85" width="23.33" height="6.30" rx="1.5" fill="#7b4fa0"><title>D#5 18.62s</title></rect>
+<rect class="note" x="1323.33" y="712.85" width="23.33" height="6.30" rx="1.5" fill="#d9544d"><title>C#-1 18.62s</title></rect>
+<rect class="note" x="1335.00" y="159.85" width="11.67" height="6.30" rx="1.5" fill="#3a7ca5"><title>G#5 18.79s</title></rect>
+<rect class="note" x="1346.67" y="313.85" width="68.48" height="6.30" rx="1.5" fill="#d9544d"><title>A#3 18.95s</title></rect>
+<rect class="note" x="1346.67" y="285.85" width="68.48" height="6.30" rx="1.5" fill="#d9544d"><title>D4 18.95s</title></rect>
+<rect class="note" x="1346.67" y="250.85" width="68.48" height="6.30" rx="1.5" fill="#d9544d"><title>G4 18.95s</title></rect>
+<rect class="note" x="1346.67" y="166.85" width="45.65" height="6.30" rx="1.5" fill="#3a7ca5"><title>G5 18.95s</title></rect>
+<rect class="note" x="1346.67" y="250.85" width="45.65" height="6.30" rx="1.5" fill="#2f9e44"><title>G4 18.95s</title></rect>
+<rect class="note" x="1346.67" y="229.85" width="45.65" height="6.30" rx="1.5" fill="#b7791f"><title>A#4 18.95s</title></rect>
+<rect class="note" x="1346.67" y="418.85" width="45.65" height="6.30" rx="1.5" fill="#2b8a8a"><title>G2 18.95s</title></rect>
+<rect class="note" x="1369.49" y="250.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>G4 19.28s</title></rect>
+<rect class="note" x="1369.49" y="229.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>A#4 19.28s</title></rect>
+<rect class="note" x="1369.49" y="201.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>D5 19.28s</title></rect>
+<rect class="note" x="1369.49" y="719.85" width="22.83" height="6.30" rx="1.5" fill="#d9544d"><title>C-1 19.28s</title></rect>
+<rect class="note" x="1392.32" y="166.85" width="22.83" height="6.30" rx="1.5" fill="#3a7ca5"><title>G5 19.60s</title></rect>
+<rect class="note" x="1392.32" y="250.85" width="22.83" height="6.30" rx="1.5" fill="#2f9e44"><title>G4 19.60s</title></rect>
+<rect class="note" x="1392.32" y="201.85" width="22.83" height="6.30" rx="1.5" fill="#b7791f"><title>D5 19.60s</title></rect>
+<rect class="note" x="1392.32" y="250.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>G4 19.60s</title></rect>
+<rect class="note" x="1392.32" y="229.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>A#4 19.60s</title></rect>
+<rect class="note" x="1392.32" y="201.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>D5 19.60s</title></rect>
+<rect class="note" x="1392.32" y="712.85" width="22.83" height="6.30" rx="1.5" fill="#d9544d"><title>C#-1 19.60s</title></rect>
+<rect class="note" x="1415.14" y="313.85" width="68.48" height="6.30" rx="1.5" fill="#d9544d"><title>A#3 19.93s</title></rect>
+<rect class="note" x="1415.14" y="285.85" width="68.48" height="6.30" rx="1.5" fill="#d9544d"><title>D4 19.93s</title></rect>
+<rect class="note" x="1415.14" y="264.85" width="68.48" height="6.30" rx="1.5" fill="#d9544d"><title>F4 19.93s</title></rect>
+<rect class="note" x="1415.14" y="180.85" width="45.65" height="6.30" rx="1.5" fill="#3a7ca5"><title>F5 19.93s</title></rect>
+<rect class="note" x="1415.14" y="264.85" width="45.65" height="6.30" rx="1.5" fill="#2f9e44"><title>F4 19.93s</title></rect>
+<rect class="note" x="1415.14" y="201.85" width="45.65" height="6.30" rx="1.5" fill="#b7791f"><title>D5 19.93s</title></rect>
+<rect class="note" x="1415.14" y="432.85" width="45.65" height="6.30" rx="1.5" fill="#2b8a8a"><title>F2 19.93s</title></rect>
+<rect class="note" x="1437.97" y="264.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>F4 20.26s</title></rect>
+<rect class="note" x="1437.97" y="229.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>A#4 20.26s</title></rect>
+<rect class="note" x="1437.97" y="201.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>D5 20.26s</title></rect>
+<rect class="note" x="1437.97" y="719.85" width="22.83" height="6.30" rx="1.5" fill="#d9544d"><title>C-1 20.26s</title></rect>
+<rect class="note" x="1460.80" y="180.85" width="22.83" height="6.30" rx="1.5" fill="#3a7ca5"><title>F5 20.58s</title></rect>
+<rect class="note" x="1460.80" y="264.85" width="22.83" height="6.30" rx="1.5" fill="#2f9e44"><title>F4 20.58s</title></rect>
+<rect class="note" x="1460.80" y="229.85" width="22.83" height="6.30" rx="1.5" fill="#b7791f"><title>A#4 20.58s</title></rect>
+<rect class="note" x="1460.80" y="264.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>F4 20.58s</title></rect>
+<rect class="note" x="1460.80" y="229.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>A#4 20.58s</title></rect>
+<rect class="note" x="1460.80" y="201.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>D5 20.58s</title></rect>
+<rect class="note" x="1460.80" y="712.85" width="22.83" height="6.30" rx="1.5" fill="#d9544d"><title>C#-1 20.58s</title></rect>
+<rect class="note" x="1483.62" y="313.85" width="68.48" height="6.30" rx="1.5" fill="#d9544d"><title>A#3 20.91s</title></rect>
+<rect class="note" x="1483.62" y="271.85" width="68.48" height="6.30" rx="1.5" fill="#d9544d"><title>E4 20.91s</title></rect>
+<rect class="note" x="1483.62" y="250.85" width="68.48" height="6.30" rx="1.5" fill="#d9544d"><title>G4 20.91s</title></rect>
+<rect class="note" x="1483.62" y="187.85" width="45.65" height="6.30" rx="1.5" fill="#3a7ca5"><title>E5 20.91s</title></rect>
+<rect class="note" x="1483.62" y="271.85" width="45.65" height="6.30" rx="1.5" fill="#2f9e44"><title>E4 20.91s</title></rect>
+<rect class="note" x="1483.62" y="229.85" width="45.65" height="6.30" rx="1.5" fill="#b7791f"><title>A#4 20.91s</title></rect>
+<rect class="note" x="1483.62" y="439.85" width="45.65" height="6.30" rx="1.5" fill="#2b8a8a"><title>E2 20.91s</title></rect>
+<rect class="note" x="1506.45" y="271.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>E4 21.23s</title></rect>
+<rect class="note" x="1506.45" y="250.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>G4 21.23s</title></rect>
+<rect class="note" x="1506.45" y="229.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>A#4 21.23s</title></rect>
+<rect class="note" x="1506.45" y="719.85" width="22.83" height="6.30" rx="1.5" fill="#d9544d"><title>C-1 21.23s</title></rect>
+<rect class="note" x="1529.28" y="187.85" width="22.83" height="6.30" rx="1.5" fill="#3a7ca5"><title>E5 21.56s</title></rect>
+<rect class="note" x="1529.28" y="271.85" width="22.83" height="6.30" rx="1.5" fill="#2f9e44"><title>E4 21.56s</title></rect>
+<rect class="note" x="1529.28" y="250.85" width="22.83" height="6.30" rx="1.5" fill="#b7791f"><title>G4 21.56s</title></rect>
+<rect class="note" x="1529.28" y="271.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>E4 21.56s</title></rect>
+<rect class="note" x="1529.28" y="250.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>G4 21.56s</title></rect>
+<rect class="note" x="1529.28" y="229.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>A#4 21.56s</title></rect>
+<rect class="note" x="1529.28" y="712.85" width="22.83" height="6.30" rx="1.5" fill="#d9544d"><title>C#-1 21.56s</title></rect>
+<rect class="note" x="1552.10" y="313.85" width="68.48" height="6.30" rx="1.5" fill="#d9544d"><title>A#3 21.89s</title></rect>
+<rect class="note" x="1552.10" y="278.85" width="68.48" height="6.30" rx="1.5" fill="#d9544d"><title>D#4 21.89s</title></rect>
+<rect class="note" x="1552.10" y="250.85" width="68.48" height="6.30" rx="1.5" fill="#d9544d"><title>G4 21.89s</title></rect>
+<rect class="note" x="1552.10" y="194.85" width="45.65" height="6.30" rx="1.5" fill="#3a7ca5"><title>D#5 21.89s</title></rect>
+<rect class="note" x="1552.10" y="278.85" width="45.65" height="6.30" rx="1.5" fill="#2f9e44"><title>D#4 21.89s</title></rect>
+<rect class="note" x="1552.10" y="250.85" width="45.65" height="6.30" rx="1.5" fill="#b7791f"><title>G4 21.89s</title></rect>
+<rect class="note" x="1552.10" y="446.85" width="45.65" height="6.30" rx="1.5" fill="#2b8a8a"><title>D#2 21.89s</title></rect>
+<rect class="note" x="1574.93" y="278.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>D#4 22.21s</title></rect>
+<rect class="note" x="1574.93" y="250.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>G4 22.21s</title></rect>
+<rect class="note" x="1574.93" y="229.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>A#4 22.21s</title></rect>
+<rect class="note" x="1574.93" y="719.85" width="22.83" height="6.30" rx="1.5" fill="#d9544d"><title>C-1 22.21s</title></rect>
+<rect class="note" x="1597.75" y="194.85" width="22.83" height="6.30" rx="1.5" fill="#3a7ca5"><title>D#5 22.54s</title></rect>
+<rect class="note" x="1597.75" y="278.85" width="22.83" height="6.30" rx="1.5" fill="#2f9e44"><title>D#4 22.54s</title></rect>
+<rect class="note" x="1597.75" y="229.85" width="22.83" height="6.30" rx="1.5" fill="#b7791f"><title>A#4 22.54s</title></rect>
+<rect class="note" x="1597.75" y="278.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>D#4 22.54s</title></rect>
+<rect class="note" x="1597.75" y="250.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>G4 22.54s</title></rect>
+<rect class="note" x="1597.75" y="229.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>A#4 22.54s</title></rect>
+<rect class="note" x="1597.75" y="712.85" width="22.83" height="6.30" rx="1.5" fill="#d9544d"><title>C#-1 22.54s</title></rect>
+<rect class="note" x="1620.58" y="313.85" width="68.48" height="6.30" rx="1.5" fill="#d9544d"><title>A#3 22.87s</title></rect>
+<rect class="note" x="1620.58" y="285.85" width="68.48" height="6.30" rx="1.5" fill="#d9544d"><title>D4 22.87s</title></rect>
+<rect class="note" x="1620.58" y="250.85" width="68.48" height="6.30" rx="1.5" fill="#d9544d"><title>G4 22.87s</title></rect>
+<rect class="note" x="1620.58" y="201.85" width="22.83" height="6.30" rx="1.5" fill="#3a7ca5"><title>D5 22.87s</title></rect>
+<rect class="note" x="1620.58" y="285.85" width="22.83" height="6.30" rx="1.5" fill="#2f9e44"><title>D4 22.87s</title></rect>
+<rect class="note" x="1620.58" y="229.85" width="22.83" height="6.30" rx="1.5" fill="#b7791f"><title>A#4 22.87s</title></rect>
+<rect class="note" x="1620.58" y="453.85" width="45.65" height="6.30" rx="1.5" fill="#2b8a8a"><title>D2 22.87s</title></rect>
+<rect class="note" x="1643.41" y="187.85" width="22.83" height="6.30" rx="1.5" fill="#3a7ca5"><title>E5 23.19s</title></rect>
+<rect class="note" x="1643.41" y="271.85" width="22.83" height="6.30" rx="1.5" fill="#2f9e44"><title>E4 23.19s</title></rect>
+<rect class="note" x="1643.41" y="215.85" width="22.83" height="6.30" rx="1.5" fill="#b7791f"><title>C5 23.19s</title></rect>
+<rect class="note" x="1643.41" y="285.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>D4 23.19s</title></rect>
+<rect class="note" x="1643.41" y="250.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>G4 23.19s</title></rect>
+<rect class="note" x="1643.41" y="229.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>A#4 23.19s</title></rect>
+<rect class="note" x="1643.41" y="719.85" width="22.83" height="6.30" rx="1.5" fill="#d9544d"><title>C-1 23.19s</title></rect>
+<rect class="note" x="1666.23" y="166.85" width="22.83" height="6.30" rx="1.5" fill="#3a7ca5"><title>G5 23.52s</title></rect>
+<rect class="note" x="1666.23" y="250.85" width="22.83" height="6.30" rx="1.5" fill="#2f9e44"><title>G4 23.52s</title></rect>
+<rect class="note" x="1666.23" y="201.85" width="22.83" height="6.30" rx="1.5" fill="#b7791f"><title>D5 23.52s</title></rect>
+<rect class="note" x="1666.23" y="285.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>D4 23.52s</title></rect>
+<rect class="note" x="1666.23" y="250.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>G4 23.52s</title></rect>
+<rect class="note" x="1666.23" y="229.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>A#4 23.52s</title></rect>
+<rect class="note" x="1666.23" y="712.85" width="22.83" height="6.30" rx="1.5" fill="#d9544d"><title>C#-1 23.52s</title></rect>
+<rect class="note" x="1689.06" y="320.85" width="68.48" height="6.30" rx="1.5" fill="#d9544d"><title>A3 23.84s</title></rect>
+<rect class="note" x="1689.06" y="285.85" width="68.48" height="6.30" rx="1.5" fill="#d9544d"><title>D4 23.84s</title></rect>
+<rect class="note" x="1689.06" y="257.85" width="68.48" height="6.30" rx="1.5" fill="#d9544d"><title>F#4 23.84s</title></rect>
+<rect class="note" x="1689.06" y="173.85" width="22.83" height="6.30" rx="1.5" fill="#3a7ca5"><title>F#5 23.84s</title></rect>
+<rect class="note" x="1689.06" y="257.85" width="22.83" height="6.30" rx="1.5" fill="#2f9e44"><title>F#4 23.84s</title></rect>
+<rect class="note" x="1689.06" y="236.85" width="22.83" height="6.30" rx="1.5" fill="#b7791f"><title>A4 23.84s</title></rect>
+<rect class="note" x="1689.06" y="453.85" width="45.65" height="6.30" rx="1.5" fill="#2b8a8a"><title>D2 23.84s</title></rect>
+<rect class="note" x="1711.88" y="187.85" width="22.83" height="6.30" rx="1.5" fill="#3a7ca5"><title>E5 24.17s</title></rect>
+<rect class="note" x="1711.88" y="271.85" width="22.83" height="6.30" rx="1.5" fill="#2f9e44"><title>E4 24.17s</title></rect>
+<rect class="note" x="1711.88" y="285.85" width="22.83" height="6.30" rx="1.5" fill="#b7791f"><title>D4 24.17s</title></rect>
+<rect class="note" x="1711.88" y="285.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>D4 24.17s</title></rect>
+<rect class="note" x="1711.88" y="257.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>F#4 24.17s</title></rect>
+<rect class="note" x="1711.88" y="236.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>A4 24.17s</title></rect>
+<rect class="note" x="1711.88" y="719.85" width="22.83" height="6.30" rx="1.5" fill="#d9544d"><title>C-1 24.17s</title></rect>
+<rect class="note" x="1734.71" y="201.85" width="22.83" height="6.30" rx="1.5" fill="#3a7ca5"><title>D5 24.50s</title></rect>
+<rect class="note" x="1734.71" y="285.85" width="22.83" height="6.30" rx="1.5" fill="#2f9e44"><title>D4 24.50s</title></rect>
+<rect class="note" x="1734.71" y="257.85" width="22.83" height="6.30" rx="1.5" fill="#b7791f"><title>F#4 24.50s</title></rect>
+<rect class="note" x="1734.71" y="285.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>D4 24.50s</title></rect>
+<rect class="note" x="1734.71" y="257.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>F#4 24.50s</title></rect>
+<rect class="note" x="1734.71" y="236.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>A4 24.50s</title></rect>
+<rect class="note" x="1734.71" y="712.85" width="22.83" height="6.30" rx="1.5" fill="#d9544d"><title>C#-1 24.50s</title></rect>
+<rect class="note" x="1757.54" y="306.85" width="68.48" height="6.30" rx="1.5" fill="#d9544d"><title>B3 24.82s</title></rect>
+<rect class="note" x="1757.54" y="271.85" width="68.48" height="6.30" rx="1.5" fill="#d9544d"><title>E4 24.82s</title></rect>
+<rect class="note" x="1757.54" y="250.85" width="68.48" height="6.30" rx="1.5" fill="#d9544d"><title>G4 24.82s</title></rect>
+<rect class="note" x="1757.54" y="187.85" width="45.65" height="6.30" rx="1.5" fill="#3a7ca5"><title>E5 24.82s</title></rect>
+<rect class="note" x="1757.54" y="271.85" width="45.65" height="6.30" rx="1.5" fill="#2f9e44"><title>E4 24.82s</title></rect>
+<rect class="note" x="1757.54" y="250.85" width="45.65" height="6.30" rx="1.5" fill="#b7791f"><title>G4 24.82s</title></rect>
+<rect class="note" x="1757.54" y="439.85" width="45.65" height="6.30" rx="1.5" fill="#2b8a8a"><title>E2 24.82s</title></rect>
+<rect class="note" x="1780.36" y="271.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>E4 25.15s</title></rect>
+<rect class="note" x="1780.36" y="250.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>G4 25.15s</title></rect>
+<rect class="note" x="1780.36" y="222.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>B4 25.15s</title></rect>
+<rect class="note" x="1780.36" y="719.85" width="22.83" height="6.30" rx="1.5" fill="#d9544d"><title>C-1 25.15s</title></rect>
+<rect class="note" x="1803.19" y="187.85" width="22.83" height="6.30" rx="1.5" fill="#3a7ca5"><title>E5 25.47s</title></rect>
+<rect class="note" x="1803.19" y="271.85" width="22.83" height="6.30" rx="1.5" fill="#2f9e44"><title>E4 25.47s</title></rect>
+<rect class="note" x="1803.19" y="222.85" width="22.83" height="6.30" rx="1.5" fill="#b7791f"><title>B4 25.47s</title></rect>
+<rect class="note" x="1803.19" y="271.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>E4 25.47s</title></rect>
+<rect class="note" x="1803.19" y="250.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>G4 25.47s</title></rect>
+<rect class="note" x="1803.19" y="222.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>B4 25.47s</title></rect>
+<rect class="note" x="1803.19" y="712.85" width="22.83" height="6.30" rx="1.5" fill="#d9544d"><title>C#-1 25.47s</title></rect>
+<rect class="note" x="1826.01" y="320.85" width="68.48" height="6.30" rx="1.5" fill="#d9544d"><title>A3 25.80s</title></rect>
+<rect class="note" x="1826.01" y="285.85" width="68.48" height="6.30" rx="1.5" fill="#d9544d"><title>D4 25.80s</title></rect>
+<rect class="note" x="1826.01" y="257.85" width="68.48" height="6.30" rx="1.5" fill="#d9544d"><title>F#4 25.80s</title></rect>
+<rect class="note" x="1826.01" y="173.85" width="45.65" height="6.30" rx="1.5" fill="#3a7ca5"><title>F#5 25.80s</title></rect>
+<rect class="note" x="1826.01" y="257.85" width="45.65" height="6.30" rx="1.5" fill="#2f9e44"><title>F#4 25.80s</title></rect>
+<rect class="note" x="1826.01" y="236.85" width="45.65" height="6.30" rx="1.5" fill="#b7791f"><title>A4 25.80s</title></rect>
+<rect class="note" x="1826.01" y="453.85" width="45.65" height="6.30" rx="1.5" fill="#2b8a8a"><title>D2 25.80s</title></rect>
+<rect class="note" x="1848.84" y="285.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>D4 26.13s</title></rect>
+<rect class="note" x="1848.84" y="257.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>F#4 26.13s</title></rect>
+<rect class="note" x="1848.84" y="236.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>A4 26.13s</title></rect>
+<rect class="note" x="1848.84" y="719.85" width="22.83" height="6.30" rx="1.5" fill="#d9544d"><title>C-1 26.13s</title></rect>
+<rect class="note" x="1871.67" y="201.85" width="22.83" height="6.30" rx="1.5" fill="#3a7ca5"><title>D5 26.45s</title></rect>
+<rect class="note" x="1871.67" y="285.85" width="22.83" height="6.30" rx="1.5" fill="#2f9e44"><title>D4 26.45s</title></rect>
+<rect class="note" x="1871.67" y="257.85" width="22.83" height="6.30" rx="1.5" fill="#b7791f"><title>F#4 26.45s</title></rect>
+<rect class="note" x="1871.67" y="285.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>D4 26.45s</title></rect>
+<rect class="note" x="1871.67" y="257.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>F#4 26.45s</title></rect>
+<rect class="note" x="1871.67" y="236.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>A4 26.45s</title></rect>
+<rect class="note" x="1871.67" y="712.85" width="22.83" height="6.30" rx="1.5" fill="#d9544d"><title>C#-1 26.45s</title></rect>
+<rect class="note" x="1894.49" y="313.85" width="68.48" height="6.30" rx="1.5" fill="#d9544d"><title>A#3 26.78s</title></rect>
+<rect class="note" x="1894.49" y="285.85" width="68.48" height="6.30" rx="1.5" fill="#d9544d"><title>D4 26.78s</title></rect>
+<rect class="note" x="1894.49" y="250.85" width="68.48" height="6.30" rx="1.5" fill="#d9544d"><title>G4 26.78s</title></rect>
+<rect class="note" x="1894.49" y="166.85" width="22.83" height="6.30" rx="1.5" fill="#3a7ca5"><title>G5 26.78s</title></rect>
+<rect class="note" x="1894.49" y="250.85" width="22.83" height="6.30" rx="1.5" fill="#2f9e44"><title>G4 26.78s</title></rect>
+<rect class="note" x="1894.49" y="250.85" width="68.48" height="6.30" rx="1.5" fill="#b7791f"><title>G4 26.78s</title></rect>
+<rect class="note" x="1894.49" y="418.85" width="45.65" height="6.30" rx="1.5" fill="#2b8a8a"><title>G2 26.78s</title></rect>
+<rect class="note" x="1917.32" y="166.85" width="11.41" height="6.30" rx="1.5" fill="#3a7ca5"><title>G5 27.10s</title></rect>
+<rect class="note" x="1917.32" y="250.85" width="11.41" height="6.30" rx="1.5" fill="#2f9e44"><title>G4 27.10s</title></rect>
+<rect class="note" x="1917.32" y="250.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>G4 27.10s</title></rect>
+<rect class="note" x="1917.32" y="229.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>A#4 27.10s</title></rect>
+<rect class="note" x="1917.32" y="201.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>D5 27.10s</title></rect>
+<rect class="note" x="1917.32" y="719.85" width="22.83" height="6.30" rx="1.5" fill="#d9544d"><title>C-1 27.10s</title></rect>
+<rect class="note" x="1928.73" y="145.85" width="11.41" height="6.30" rx="1.5" fill="#3a7ca5"><title>A#5 27.27s</title></rect>
+<rect class="note" x="1928.73" y="229.85" width="11.41" height="6.30" rx="1.5" fill="#2f9e44"><title>A#4 27.27s</title></rect>
+<rect class="note" x="1940.14" y="166.85" width="11.41" height="6.30" rx="1.5" fill="#3a7ca5"><title>G5 27.43s</title></rect>
+<rect class="note" x="1940.14" y="250.85" width="11.41" height="6.30" rx="1.5" fill="#2f9e44"><title>G4 27.43s</title></rect>
+<rect class="note" x="1940.14" y="250.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>G4 27.43s</title></rect>
+<rect class="note" x="1940.14" y="229.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>A#4 27.43s</title></rect>
+<rect class="note" x="1940.14" y="201.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>D5 27.43s</title></rect>
+<rect class="note" x="1940.14" y="712.85" width="22.83" height="6.30" rx="1.5" fill="#d9544d"><title>C#-1 27.43s</title></rect>
+<rect class="note" x="1951.56" y="152.85" width="11.41" height="6.30" rx="1.5" fill="#3a7ca5"><title>A5 27.59s</title></rect>
+<rect class="note" x="1951.56" y="236.85" width="11.41" height="6.30" rx="1.5" fill="#2f9e44"><title>A4 27.59s</title></rect>
+<rect class="note" x="1962.97" y="320.85" width="22.83" height="6.30" rx="1.5" fill="#d9544d"><title>A3 27.76s</title></rect>
+<rect class="note" x="1962.97" y="285.85" width="22.83" height="6.30" rx="1.5" fill="#d9544d"><title>D4 27.76s</title></rect>
+<rect class="note" x="1962.97" y="257.85" width="22.83" height="6.30" rx="1.5" fill="#d9544d"><title>F#4 27.76s</title></rect>
+<rect class="note" x="1962.97" y="145.85" width="22.83" height="6.30" rx="1.5" fill="#3a7ca5"><title>A#5 27.76s</title></rect>
+<rect class="note" x="1962.97" y="229.85" width="22.83" height="6.30" rx="1.5" fill="#2f9e44"><title>A#4 27.76s</title></rect>
+<rect class="note" x="1962.97" y="257.85" width="22.83" height="6.30" rx="1.5" fill="#b7791f"><title>F#4 27.76s</title></rect>
+<rect class="note" x="1962.97" y="285.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>D4 27.76s</title></rect>
+<rect class="note" x="1962.97" y="257.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>F#4 27.76s</title></rect>
+<rect class="note" x="1962.97" y="236.85" width="22.83" height="6.30" rx="1.5" fill="#7b4fa0"><title>A4 27.76s</title></rect>
+<rect class="note" x="1962.97" y="453.85" width="22.83" height="6.30" rx="1.5" fill="#2b8a8a"><title>D2 27.76s</title></rect>
+<rect class="note" x="1962.97" y="719.85" width="22.83" height="6.30" rx="1.5" fill="#d9544d"><title>C-1 27.76s</title></rect>
+<rect class="note" x="1985.80" y="117.85" width="22.83" height="6.30" rx="1.5" fill="#3a7ca5"><title>D6 28.08s</title></rect>
+<rect class="note" x="1985.80" y="201.85" width="22.83" height="6.30" rx="1.5" fill="#2f9e44"><title>D5 28.08s</title></rect>
+<rect class="note" x="2101.45" y="369.85" width="87.50" height="6.30" rx="1.5" fill="#d9544d"><title>D3 29.73s</title></rect>
+<rect class="note" x="2101.45" y="320.85" width="87.50" height="6.30" rx="1.5" fill="#d9544d"><title>A3 29.73s</title></rect>
+<rect class="note" x="2188.95" y="369.85" width="87.50" height="6.30" rx="1.5" fill="#d9544d"><title>D3 30.98s</title></rect>
+<rect class="note" x="2188.95" y="320.85" width="87.50" height="6.30" rx="1.5" fill="#d9544d"><title>A3 30.98s</title></rect>
+<rect class="note" x="2188.95" y="180.85" width="29.17" height="6.30" rx="1.5" fill="#b7791f"><title>F5 30.98s</title></rect>
+<rect class="note" x="2232.70" y="145.85" width="14.58" height="6.30" rx="1.5" fill="#b7791f"><title>A#5 31.61s</title></rect>
+<rect class="note" x="2247.28" y="145.85" width="29.17" height="6.30" rx="1.5" fill="#b7791f"><title>A#5 31.82s</title></rect>
+<rect class="note" x="2276.45" y="369.85" width="87.50" height="6.30" rx="1.5" fill="#d9544d"><title>D3 32.23s</title></rect>
+<rect class="note" x="2276.45" y="320.85" width="87.50" height="6.30" rx="1.5" fill="#d9544d"><title>A3 32.23s</title></rect>
+<rect class="note" x="2276.45" y="180.85" width="29.17" height="6.30" rx="1.5" fill="#b7791f"><title>F5 32.23s</title></rect>
+<rect class="note" x="2305.62" y="152.85" width="58.33" height="6.30" rx="1.5" fill="#b7791f"><title>A5 32.65s</title></rect>
+<rect class="note" x="2363.95" y="369.85" width="87.50" height="6.30" rx="1.5" fill="#d9544d"><title>D3 33.48s</title></rect>
+<rect class="note" x="2363.95" y="320.85" width="87.50" height="6.30" rx="1.5" fill="#d9544d"><title>A3 33.48s</title></rect>
+<rect class="note" x="2363.95" y="152.85" width="87.50" height="6.30" rx="1.5" fill="#b7791f"><title>A5 33.48s</title></rect>
+<rect class="note" x="2451.45" y="313.85" width="100.00" height="6.30" rx="1.5" fill="#d9544d"><title>A#3 34.73s</title></rect>
+<rect class="note" x="2451.45" y="285.85" width="100.00" height="6.30" rx="1.5" fill="#d9544d"><title>D4 34.73s</title></rect>
+<rect class="note" x="2451.45" y="250.85" width="100.00" height="6.30" rx="1.5" fill="#d9544d"><title>G4 34.73s</title></rect>
+<rect class="note" x="2451.45" y="117.85" width="100.00" height="6.30" rx="1.5" fill="#3a7ca5"><title>D6 34.73s</title></rect>
+<rect class="note" x="2451.45" y="418.85" width="100.00" height="6.30" rx="1.5" fill="#2b8a8a"><title>G2 34.73s</title></rect>
+<rect class="note" x="2551.45" y="320.85" width="100.00" height="6.30" rx="1.5" fill="#d9544d"><title>A3 36.16s</title></rect>
+<rect class="note" x="2551.45" y="299.85" width="100.00" height="6.30" rx="1.5" fill="#d9544d"><title>C4 36.16s</title></rect>
+<rect class="note" x="2551.45" y="257.85" width="100.00" height="6.30" rx="1.5" fill="#d9544d"><title>F#4 36.16s</title></rect>
+<rect class="note" x="2551.45" y="131.85" width="33.33" height="6.30" rx="1.5" fill="#3a7ca5"><title>C6 36.16s</title></rect>
+<rect class="note" x="2551.45" y="453.85" width="100.00" height="6.30" rx="1.5" fill="#2b8a8a"><title>D2 36.16s</title></rect>
+<rect class="note" x="2584.78" y="145.85" width="33.33" height="6.30" rx="1.5" fill="#3a7ca5"><title>A#5 36.64s</title></rect>
+<rect class="note" x="2618.12" y="152.85" width="33.33" height="6.30" rx="1.5" fill="#3a7ca5"><title>A5 37.12s</title></rect>
+<rect class="note" x="2651.45" y="313.85" width="100.00" height="6.30" rx="1.5" fill="#d9544d"><title>A#3 37.59s</title></rect>
+<rect class="note" x="2651.45" y="285.85" width="100.00" height="6.30" rx="1.5" fill="#d9544d"><title>D4 37.59s</title></rect>
+<rect class="note" x="2651.45" y="250.85" width="100.00" height="6.30" rx="1.5" fill="#d9544d"><title>G4 37.59s</title></rect>
+<rect class="note" x="2651.45" y="166.85" width="100.00" height="6.30" rx="1.5" fill="#3a7ca5"><title>G5 37.59s</title></rect>
+<rect class="note" x="2651.45" y="418.85" width="100.00" height="6.30" rx="1.5" fill="#2b8a8a"><title>G2 37.59s</title></rect>
+<rect class="note" x="2751.45" y="320.85" width="33.33" height="6.30" rx="1.5" fill="#d9544d"><title>A3 39.02s</title></rect>
+<rect class="note" x="2751.45" y="285.85" width="33.33" height="6.30" rx="1.5" fill="#d9544d"><title>D4 39.02s</title></rect>
+<rect class="note" x="2751.45" y="257.85" width="33.33" height="6.30" rx="1.5" fill="#d9544d"><title>F#4 39.02s</title></rect>
+<rect class="note" x="2751.45" y="173.85" width="33.33" height="6.30" rx="1.5" fill="#3a7ca5"><title>F#5 39.02s</title></rect>
+<rect class="note" x="2751.45" y="453.85" width="33.33" height="6.30" rx="1.5" fill="#2b8a8a"><title>D2 39.02s</title></rect>
+<rect class="note" x="2851.45" y="313.85" width="33.33" height="6.30" rx="1.5" fill="#d9544d"><title>A#3 40.45s</title></rect>
+<rect class="note" x="2851.45" y="285.85" width="33.33" height="6.30" rx="1.5" fill="#d9544d"><title>D4 40.45s</title></rect>
+<rect class="note" x="2851.45" y="250.85" width="33.33" height="6.30" rx="1.5" fill="#d9544d"><title>G4 40.45s</title></rect>
+<rect class="note" x="2851.45" y="166.85" width="33.33" height="6.30" rx="1.5" fill="#3a7ca5"><title>G5 40.45s</title></rect>
+<rect class="note" x="2851.45" y="418.85" width="33.33" height="6.30" rx="1.5" fill="#2b8a8a"><title>G2 40.45s</title></rect>
+<rect x="20.00" y="766.00" width="10" height="10" fill="#d9544d"/>
+<rect x="40.00" y="766.00" width="10" height="10" fill="#3a7ca5"/>
+<rect x="60.00" y="766.00" width="10" height="10" fill="#2f9e44"/>
+<rect x="80.00" y="766.00" width="10" height="10" fill="#b7791f"/>
+<rect x="100.00" y="766.00" width="10" height="10" fill="#7b4fa0"/>
+<rect x="120.00" y="766.00" width="10" height="10" fill="#2b8a8a"/>
+<rect x="140.00" y="766.00" width="10" height="10" fill="#d9544d"/>
+</svg>

@@ -1,0 +1,42 @@
+namespace bandage
+
+// Tests for the bundled Danse macabre arrangement without requiring any SoundFont.
+
+test "songs/danse.alda parses, checks cleanly and has all expected section markers" {
+    provide { std.sys.Host } {
+        let text = std.sys.Fs.read_text("songs/danse.alda") ?? ""
+        assert !text.is_empty()
+        let song = parse(text)?
+        assert song.parts.len() == 7
+        assert song.notes.len() > 350
+        let expected_marks = ["clock", "tritone", "theme", "buildup", "stop", "cockcrow", "quiet", "end"]
+        for name in expected_marks {
+            assert mark_at(song, name).is_some()
+        }
+        let end_t = mark_at(song, "end") ?? 0.0
+        assert end_t >= 35.0 && end_t <= 45.0
+        let remarks = check(song)
+        for r in remarks {
+            assert r.kind != .Wrong
+        }
+        let sf2_good = std.sys.Fs.read_text("songs/danse.mix.json") ?? ""
+        let sf2_hurt = std.sys.Fs.read_text("songs/danse-hurt.mix.json") ?? ""
+        let _ = parse_mix(song, sf2_good)?
+        let _ = parse_mix(song, sf2_hurt)?
+    }
+}
+
+test "songs/danse.alda renders with built-in voices via danse-plain.mix.json" {
+    provide { std.sys.Host } {
+        let text = std.sys.Fs.read_text("songs/danse.alda") ?? ""
+        let mtext = std.sys.Fs.read_text("songs/danse-plain.mix.json") ?? ""
+        let song = parse(text)?
+        let mix = parse_mix(song, mtext)?
+        let buf = render(song, mix)?
+        let r = listen(song, buf)
+        assert r.clicks == 0
+        assert r.unexplained.is_empty()
+        assert (r.lufs + 16.0).abs() < 0.6
+        assert r.peak_db < -1.5
+    }
+}

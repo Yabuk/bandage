@@ -1,0 +1,61 @@
+{
+  "length_s": 42.0,
+  "lufs": -16.0,
+  "peak_db": -1.6,
+  "room": {
+    "kind": "small_wood",
+    "wet_db": -22.0
+  },
+  "tape": {
+    "depth": 0.0
+  },
+  "parts": {
+    "harmonium": {
+      "voice": "sf2:GeneralUserGS.sf2#20",
+      "gain_db": -30.0,
+      "pan": 0.0
+    },
+    "tune": {
+      "voice": "sf2:GeneralUserGS.sf2#8",
+      "gain_db": 0.0,
+      "pan": 0.0
+    },
+    "fiddle": {
+      "voice": "sf2:GeneralUserGS.sf2#40",
+      "gain_db": -22.0,
+      "pan": 0.0
+    },
+    "oboe": {
+      "voice": "sf2:GeneralUserGS.sf2#68",
+      "gain_db": -24.0,
+      "pan": 0.0
+    },
+    "accordion": {
+      "voice": "sf2:GeneralUserGS.sf2#21",
+      "gain_db": -28.0,
+      "pan": 0.0
+    },
+    "bass": {
+      "voice": "sf2:GeneralUserGS.sf2#32",
+      "gain_db": 5.5,
+      "pan": 0.0
+    },
+    "bones": {
+      "voice": "clicks",
+      "gain_db": 2.0,
+      "pan": 0.0
+    }
+  },
+  "cuts": [
+    {
+      "from": "clock",
+      "to": "stop",
+      "fade_ms": 14
+    },
+    {
+      "from": "cockcrow",
+      "to": "end",
+      "fade_ms": 1200
+    }
+  ]
+}

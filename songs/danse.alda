@@ -1,0 +1,218 @@
+#! metre 3/4
+#! chords theme: Gm | Gm | Gm | Gm | Ab | Ab | Ab | Ab
+(tempo! 108)
+(quant 96)
+
+midi-reed-organ "harmonium":
+  %clock (quant 99)
+  r2. |
+  (vol 56) o3 f+2./a2./>d2. |
+  (vol 60) o3 f+2./a2./>d2. |
+  (vol 56) o3 f+2./a2./>d2. |
+  %tritone (tempo! 168) (quant 96)
+  r2. |
+  r2. |
+  r2. |
+  r2 (vol 58) o3 f+4/a4/>d4 |
+  %theme (tempo! 180) (quant 98)
+  (vol 54) o3 b-2./>d2./g2. |
+  (vol 58) o3 b-2./>d2./g2. |
+  (vol 60) o3 b-2./>d2./g2. |
+  (vol 56) o3 b-2./>d2./g2. |
+  (vol 64) o3 a-2./>c2./e-2. |
+  (vol 68) o3 a-2./>c2./e-2. |
+  (vol 66) o3 a-2./>c2./e-2. |
+  (vol 60) o3 a-2./>c2./e-2. |
+  %buildup (tempo! 184) (quant 98)
+  (vol 60) o3 b-2./>d2./g2. |
+  (vol 62) o3 b-2./>d2./f2. |
+  (vol 64) o3 b-2./>e2./g2. |
+  (vol 66) o3 b-2./>e-2./g2. |
+  (vol 68) o3 b-2./>d2./g2. |
+  (vol 70) o3 a2./>d2./f+2. |
+  (vol 68) o3 b2./>e2./g2. |
+  (vol 72) o3 a2./>d2./f+2. |
+  (vol 74) o3 b-2./>d2./g2. |
+  (vol 76) o3 a4/>d4/f+4 r2 |
+  %stop (tempo! 180)
+  r2. |
+  %cockcrow (tempo! 144) (quant 99)
+  (vol 56) o3 d2./a2. |
+  (vol 58) o3 d2./a2. |
+  (vol 54) o3 d2./a2. |
+  (vol 48) o3 d2./a2. |
+  %quiet (tempo! 126) (quant 99)
+  (vol 52) o3 b-2./>d2./g2. |
+  (vol 50) o3 a2./>c2./f+2. |
+  (vol 48) o3 b-2./>d2./g2. |
+  (vol 44) o3 a4/>d4/f+4 r2 |
+  (vol 42) o3 b-4/>d4/g4 r2 |
+  %end
+
+midi-music-box "tune":
+  @clock (quant 96)
+  (vol 74) o5 d4 (vol 66) d4 (vol 64) d4 |
+  (vol 72) d4 (vol 65) d4 (vol 62) d4 |
+  (vol 70) d4 (vol 64) d4 (vol 62) d4 |
+  (vol 72) d4 (vol 66) d4 (vol 68) d4 |
+  @tritone
+  r2. |
+  r2. |
+  r2. |
+  r2. |
+  @theme (quant 92)
+  (vol 78) o5 g4 (vol 68) g8 (vol 72) b-8 (vol 66) g8 (vol 70) a8 |
+  (vol 80) b-4 (vol 70) a8 (vol 72) b-8 (vol 66) g8 (vol 70) a8 |
+  (vol 76) a8 (vol 68) g8 (vol 68) g8 (vol 72) b-8 (vol 66) g8 (vol 70) a8 |
+  (vol 80) b-4 (vol 70) a8 (vol 72) b-8 (vol 66) g8 (vol 70) a8 |
+  (vol 78) a-8 r8 (vol 70) a-8 (vol 76) >c8 (vol 68) <a-8 (vol 72) b-8 |
+  (vol 82) >c4 (vol 72) <b-8 (vol 76) >c8 (vol 70) <a-8 (vol 76) >c8 |
+  (vol 78) <b-8 (vol 70) a-8 (vol 70) a-8 (vol 76) >c8 (vol 68) <a-8 (vol 72) b-8 |
+  (vol 82) >c4 (vol 72) <a-8 (vol 76) >c8 (vol 72) <b-8 (vol 68) a-8 |
+  @buildup (quant 96)
+  (vol 80) o5 g2 (vol 72) g4 |
+  (vol 78) f2 (vol 70) f4 |
+  (vol 80) e2 (vol 72) e4 |
+  (vol 82) e-2 (vol 74) e-4 |
+  (vol 78) d4 (vol 80) e4 (vol 84) g4 |
+  (vol 82) f+4 (vol 76) e4 (vol 74) d4 |
+  (vol 78) e2 (vol 74) e4 |
+  (vol 84) f+2 (vol 76) d4 |
+  (vol 86) g4 (vol 76) g8 (vol 80) b-8 (vol 76) g8 (vol 80) a8 |
+  (vol 88) b-4 (vol 82) >d4 r4 |
+  @stop
+  r2. |
+  @cockcrow
+  r2. |
+  r2. |
+  r2. |
+  r2. |
+  @quiet (quant 100)
+  (vol 70) o6 d2. |
+  (vol 66) c4 (vol 62) o5 b-4 (vol 60) a4 |
+  (vol 64) g2. |
+  (vol 56) o5 f+4 r2 |
+  (vol 52) o5 g4 r2 |
+
+midi-violin "fiddle":
+  @tritone (quant 92)
+  (vol 82) o4 a2./>e-2. |
+  (vol 68) o4 g2./>d2. |
+  (vol 80) o4 a8/>e-8 (vol 74) a8/>e-8 (vol 82) a4/>e-4 r4 |
+  (vol 78) o4 a4/>e-4 r4 (vol 84) o4 d4/f+4/a4 |
+  @buildup (quant 94)
+  (vol 68) o4 g2 (vol 62) g4 |
+  (vol 66) f2 (vol 60) f4 |
+  (vol 68) e2 (vol 62) e4 |
+  (vol 70) e-2 (vol 64) e-4 |
+  (vol 66) d4 (vol 68) e4 (vol 72) g4 |
+  (vol 70) f+4 (vol 66) e4 (vol 64) d4 |
+  (vol 68) e2 (vol 64) e4 |
+  (vol 72) f+2 (vol 66) d4 |
+  (vol 76) g4 (vol 68) g8 (vol 72) b-8 (vol 68) g8 (vol 72) a8 |
+  (vol 78) b-4 (vol 74) >d4 r4 |
+
+midi-oboe "oboe":
+  @buildup (quant 94)
+  (vol 62) o4 b-2 (vol 56) >d4 |
+  (vol 60) d2 (vol 54) <b-4 |
+  (vol 62) b-2 (vol 56) g4 |
+  (vol 64) g2 (vol 58) b-4 |
+  (vol 66) b-4 (vol 64) >c4 (vol 68) d4 |
+  (vol 66) <a4 (vol 62) d4 (vol 64) f+4 |
+  (vol 64) g2 (vol 60) b4 |
+  (vol 68) a2 (vol 62) f+4 |
+  (vol 70) g2. |
+  (vol 72) f+4 r2 |
+  @cockcrow (quant 94)
+  r2. |
+  (vol 80) o5 f4 r8 (vol 84) b-8 (vol 82) b-4 |
+  (vol 76) f4 (vol 86) a2 |
+  (vol 72) a2. |
+
+midi-accordion "accordion":
+  @theme (quant 42)
+  r4 (vol 68) o4 g4/b-4/>d4 (vol 56) o4 g4/b-4/>d4 |
+  r4 (vol 70) o4 g4/b-4/>d4 (vol 58) o4 g4/b-4/>d4 |
+  r4 (vol 72) o4 g4/b-4/>d4 (vol 58) o4 g4/b-4/>d4 |
+  r4 (vol 66) o4 g4/b-4/>d4 (vol 54) o4 g4/b-4/>d4 |
+  r4 (vol 74) o4 a-4/>c4/e-4 (vol 60) o4 a-4/>c4/e-4 |
+  r4 (vol 76) o4 a-4/>c4/e-4 (vol 62) o4 a-4/>c4/e-4 |
+  r4 (vol 74) o4 a-4/>c4/e-4 (vol 60) o4 a-4/>c4/e-4 |
+  r4 (vol 70) o4 a-4/>c4/e-4 (vol 56) o4 a-4/>c4/e-4 |
+  @buildup (quant 44)
+  r4 (vol 72) o4 g4/b-4/>d4 (vol 60) o4 g4/b-4/>d4 |
+  r4 (vol 72) o4 f4/b-4/>d4 (vol 60) o4 f4/b-4/>d4 |
+  r4 (vol 74) o4 e4/g4/b-4 (vol 62) o4 e4/g4/b-4 |
+  r4 (vol 76) o4 e-4/g4/b-4 (vol 64) o4 e-4/g4/b-4 |
+  r4 (vol 76) o4 d4/g4/b-4 (vol 64) o4 d4/g4/b-4 |
+  r4 (vol 78) o4 d4/f+4/a4 (vol 66) o4 d4/f+4/a4 |
+  r4 (vol 76) o4 e4/g4/b4 (vol 64) o4 e4/g4/b4 |
+  r4 (vol 80) o4 d4/f+4/a4 (vol 68) o4 d4/f+4/a4 |
+  r4 (vol 82) o4 g4/b-4/>d4 (vol 70) o4 g4/b-4/>d4 |
+  (vol 84) o4 d4/f+4/a4 r2 |
+
+midi-pizzicato-strings "bass":
+  @clock (quant 92)
+  (vol 62) o2 d2. |
+  (vol 60) o2 d2. |
+  (vol 62) o2 d2. |
+  (vol 64) o2 d2. |
+  @tritone (quant 88)
+  (vol 74) o2 g2 r4 |
+  (vol 66) o2 d2 r4 |
+  r2 (vol 72) o2 g4 |
+  (vol 70) o2 g4 r4 (vol 76) o2 d4 |
+  @theme (quant 88)
+  (vol 74) o2 g2 r4 |
+  (vol 72) o3 d2 r4 |
+  (vol 74) o2 g2 r4 |
+  (vol 70) o3 d2 r4 |
+  (vol 76) o3 c2 r4 |
+  (vol 74) o2 a-2 r4 |
+  (vol 76) o3 c2 r4 |
+  (vol 72) o2 a-2 r4 |
+  @buildup (quant 88)
+  (vol 76) o2 g2 r4 |
+  (vol 74) o2 f2 r4 |
+  (vol 76) o2 e2 r4 |
+  (vol 78) o2 e-2 r4 |
+  (vol 78) o2 d2 r4 |
+  (vol 80) o2 d2 r4 |
+  (vol 78) o2 e2 r4 |
+  (vol 82) o2 d2 r4 |
+  (vol 84) o2 g2 r4 |
+  (vol 84) o2 d4 r2 |
+  @quiet (quant 92)
+  (vol 56) o2 g2. |
+  (vol 54) o2 d2. |
+  (vol 52) o2 g2. |
+  (vol 48) o2 d4 r2 |
+  (vol 46) o2 g4 r2 |
+
+midi-percussion "bones":
+  @clock (quant 9)
+  r4 (vol 14) o-1 c4 (vol 11) d-4 |
+  r4 (vol 14) o-1 c4 (vol 11) d-4 |
+  r4 (vol 14) o-1 c4 (vol 11) d-4 |
+  r4 (vol 15) o-1 c4 (vol 12) d-4 |
+  @theme (quant 10)
+  r4 (vol 20) o-1 c4 (vol 15) d-4 |
+  r4 (vol 21) o-1 c4 (vol 15) d-4 |
+  r4 (vol 20) o-1 c4 (vol 15) d-4 |
+  r4 (vol 19) o-1 c4 (vol 14) d-4 |
+  r4 (vol 22) o-1 c4 (vol 16) d-4 |
+  r4 (vol 23) o-1 c4 (vol 17) d-4 |
+  r4 (vol 22) o-1 c4 (vol 16) d-4 |
+  r4 (vol 20) o-1 c4 (vol 15) d-4 |
+  @buildup (quant 10)
+  r4 (vol 22) o-1 c4 (vol 16) d-4 |
+  r4 (vol 22) o-1 c4 (vol 16) d-4 |
+  r4 (vol 23) o-1 c4 (vol 17) d-4 |
+  r4 (vol 24) o-1 c4 (vol 18) d-4 |
+  r4 (vol 24) o-1 c4 (vol 18) d-4 |
+  r4 (vol 25) o-1 c4 (vol 19) d-4 |
+  r4 (vol 24) o-1 c4 (vol 18) d-4 |
+  r4 (vol 26) o-1 c4 (vol 20) d-4 |
+  r4 (vol 26) o-1 c4 (vol 20) d-4 |
+  (vol 24) o-1 c4 r2 |
