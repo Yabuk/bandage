@@ -157,4 +157,4 @@ either be supplied by the user or recorded from cleanly licensed (e.g. CC0) sour
 
 ## License
 
-[MITNC-1.0](LICENSE): MIT terms for everyone except Anthropic. Source-available, not OSI open source.
+[MIT](LICENSE).
